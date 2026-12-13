@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pen dose tracker</title>
+<meta name="theme-color" content="#12304a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pen doses">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1720);--ink:light-dark(#12202c,#e8eef3);--mute:light-dark(#5b6b78,#9aabb8);
+--deep:light-dark(#12304a,#0a1e2f);--deepink:#eef5fb;--deepmute:#a9c1d4;
+--acc:light-dark(#e2553a,#ff7a5c);--line:light-dark(#dfe5ea,#24333f);--card:light-dark(#f4f7f9,#152230);
+--liq:#9fd8f0;--ok:light-dark(#1d7a55,#5fd3a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,system-ui,'Segoe UI',Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:-apple-system,system-ui,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(28px,4vw,40px);font-weight:800}
+h2{font-size:clamp(22px,2.6vw,28px);font-weight:800;margin-bottom:14px}
+h3{font-size:18px;font-weight:700}
+.band{padding-block:clamp(24px,4vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left));padding-right:max(5vw,16px,env(safe-area-inset-right))}
+.hero{padding-top:max(clamp(24px,4vw,52px),calc(env(safe-area-inset-top) + 12px))}
+body{padding-bottom:env(safe-area-inset-bottom)}
+html{-webkit-text-size-adjust:100%}
+button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+textarea{min-height:110px;font-size:14px}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--deep);color:var(--deepink)}
+.hero .mute{color:var(--deepmute)}
+.mute{color:var(--mute)}
+.small{font-size:13px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+svg{display:block;width:100%;height:auto}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}
+.stat b{display:block;font:800 clamp(26px,3.6vw,38px)/1.05 -apple-system,system-ui,sans-serif}
+.stat span{font-size:13px;color:var(--deepmute)}
+.stat.acc b{color:var(--acc)}
+.due{margin-top:18px;padding:14px 16px;border-radius:12px;background:rgba(255,255,255,.07);display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline}
+.due b{font:800 20px -apple-system,system-ui,sans-serif}
+.panel{background:var(--bg);color:var(--ink);border-radius:16px;padding:clamp(16px,2.5vw,24px)}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
+input,select,textarea{font:16px -apple-system,system-ui,sans-serif;width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button{font:600 15px -apple-system,system-ui,sans-serif;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.ghost{background:transparent}
+button.link{background:none;border:0;padding:4px 8px;min-height:36px;color:var(--acc)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.row>*{flex:1 1 120px}
+.clicks{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px}
+.clicks input{text-align:center;font-weight:700;font-size:20px}
+.clicks button{padding:0;font-size:22px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chips button{min-height:36px;padding:4px 12px;font-size:14px}
+.equals{margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--card);font-size:15px}
+.equals b{font:800 22px -apple-system,system-ui,sans-serif;color:var(--acc)}
+.warn{color:var(--acc);font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.pen{background:var(--card);border-radius:14px;padding:16px;border:2px solid transparent}
+.pen.on{border-color:var(--acc)}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin:10px 0 6px}
+.bar i{display:block;height:100%;background:var(--acc)}
+.pen dl{display:grid;grid-template-columns:auto auto;gap:2px 12px;margin:8px 0 0;font-size:14px}
+.pen dd{margin:0;text-align:right;font-weight:600}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px)}
+@media(max-width:820px){.split{grid-template-columns:minmax(0,1fr)}}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.n{font-variant-numeric:tabular-nums}
+.empty{padding:24px;border:2px dashed var(--line);border-radius:14px;text-align:center}
+dialog{border:0;border-radius:16px;padding:0;max-width:min(520px,94vw);width:100%;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(5,15,25,.55)}
+dialog form{padding:22px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:12px;display:none;gap:12px;align-items:center;z-index:9}
+.toast.show{display:flex}
+.toast button{min-height:36px;background:transparent;color:var(--bg);border-color:currentColor}
+input.big{text-align:center;font-weight:700;font-size:20px}
+.last{background:var(--acc);color:#fff;border-radius:16px;padding:16px 20px;margin-bottom:14px}
+.last .k{font-size:14px;opacity:.9}
+.last b{display:block;font:800 clamp(30px,4.4vw,46px)/1.05 -apple-system,system-ui,sans-serif;margin:2px 0 6px}
+.last .d{font-size:16px;font-weight:600}
+.last .n{font-size:14px;opacity:.9;margin-top:4px}
+.want{margin-top:12px;padding:12px 16px;border-radius:12px;background:rgba(255,255,255,.07)}
+.want label{margin:0 0 6px;color:var(--deepink)}
+.wantrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.wantrow input{width:110px;flex:none;font-weight:700;font-size:20px;text-align:center}
+.wantrow span{color:var(--deepink)}
+.quick{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
+.quick .chips button{min-height:44px;font-size:15px;background:var(--acc);border-color:var(--acc);color:#fff}
+.hero .quick .chips button{min-height:44px}
+.tg{margin-top:12px}
+.tg .t{font-size:14px;font-weight:600;margin-bottom:6px}
+.tg .chips{margin-top:0}
+.tg button[aria-pressed=true]{background:var(--deep);border-color:var(--deep);color:#fff}
+:root[data-theme=dark] .tg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc)}
+.hist{background:var(--card)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:40px;padding:6px 14px;font-size:14px;background:var(--bg)}
+.seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.hsum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+@media(max-width:600px){.hsum{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.hsum div{background:var(--card);border-radius:12px;padding:12px 14px}
+.hsum b{display:block;font:800 26px/1.1 -apple-system,system-ui,sans-serif}
+.hsum span{font-size:13px;color:var(--mute)}
+.shots{display:grid;gap:10px}
+.shot{background:var(--bg);border-radius:14px;padding:14px 16px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 16px;align-items:center}
+.shot .big{text-align:center;min-width:76px;padding-right:14px;border-right:1px solid var(--line)}
+.shot .big b{display:block;font:800 28px/1 -apple-system,system-ui,sans-serif;color:var(--acc)}
+.shot .big span{font-size:13px;color:var(--mute)}
+.shot .w{font-weight:700}
+.shot .m{font-size:14px;color:var(--mute)}
+.shot .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tag{font-size:13px;padding:2px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
+.tag.s3{border-color:var(--acc);color:var(--acc);font-weight:600}
+.shot .act{display:flex;flex-direction:column;gap:2px}
+@media(max-width:520px){.shot{grid-template-columns:auto minmax(0,1fr)}.shot .act{grid-column:1/-1;flex-direction:row;justify-content:flex-end}}
+.editing{outline:3px solid var(--acc);outline-offset:-3px}
+section[data-tab]:not(.on){display:none}
+section[data-tab]{padding-top:max(clamp(24px,4vw,52px),calc(env(safe-area-inset-top) + 16px))}
+main section[data-tab]{min-height:calc(100dvh - 64px - env(safe-area-inset-bottom))}
+body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+.narrow{max-width:640px}
+.logtab{background:var(--card)}
+.logtab .panel{box-shadow:0 1px 3px rgba(0,0,0,.08)}
+button.wide{width:100%;min-height:52px;font-size:17px;margin-bottom:14px}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:8;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{border:0;border-radius:0;background:none;min-height:64px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:var(--mute)}
+.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabs button[aria-current=page]{color:var(--acc)}
+.toast{bottom:calc(76px + env(safe-area-inset-bottom)) !important}
+details.more{margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:0 14px}
+details.more summary{min-height:52px;display:flex;flex-direction:column;justify-content:center;cursor:pointer;font-weight:600;list-style:none;padding:8px 24px 8px 0;position:relative}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::after{content:"";position:absolute;right:4px;top:50%;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-70%) rotate(45deg)}
+details.more[open] summary::after{transform:translateY(-30%) rotate(-135deg)}
+details.more[open]{padding-bottom:14px}
+.lvl{--lc:light-dark(#1f78a8,#9fd8f0);margin-bottom:16px;background:var(--bg);border-radius:16px;padding:16px clamp(12px,2vw,20px)}
+.lvlhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 24px;align-items:end;margin-bottom:8px}
+.lvlhead span{font-size:14px;color:var(--mute)}
+.lvlhead b{display:block;font:800 clamp(30px,4.4vw,42px)/1.05 -apple-system,system-ui,sans-serif;color:var(--ink)}
+.lvside{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.lvside strong{display:block;color:var(--ink);font-size:18px}
+#lvSvg{width:100%;height:220px;overflow:visible;touch-action:pan-y;cursor:crosshair;-webkit-user-select:none;user-select:none}
+#lvSvg .tipbox{fill:var(--ink)}
+#lvSvg .tiptx{fill:var(--bg);font-weight:700}
+.last .lt{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.last .ago{text-align:center;flex:none;min-width:84px;padding:6px 10px;border-radius:12px;background:rgba(255,255,255,.16)}
+.last .ago b{font-size:clamp(34px,5vw,46px);margin:0}
+.last .ago span{font-size:13px;font-weight:600;opacity:.95}
+.last .prog{height:8px;border-radius:5px;background:rgba(255,255,255,.25);overflow:hidden;margin:4px 0 8px}
+.last .prog i{display:block;height:100%;background:#fff}
+#lvSvg text{font:12px -apple-system,system-ui,sans-serif;fill:var(--mute)}
+.last .lv{margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.3);font-weight:600}
+.rng{flex-wrap:nowrap;margin:8px 0 4px}
+.rng button{flex:1 1 0;min-height:36px;padding:4px 6px;font-size:13px}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<main>
+<section class="band hero" data-tab="home">
+ <div class="wrap">
+  <div class="top"><h1>Pen dose tracker</h1></div>
+  <div class="grid">
+   <div>
+    <div id="heroLast"></div>
+    <button type="button" class="pri wide" data-go="log">Log an injection</button>
+    <div id="penPic"></div>
+   </div>
+   <div>
+    <div class="want">
+     <label for="hDose">My desired dose</label>
+     <div class="wantrow"><input type="number" id="hDose" inputmode="decimal" min="0" step="0.05" placeholder="e.g. 2.5"><span>mg</span><span id="hDoseC" class="mute small"></span></div>
+    </div>
+    <div id="heroStats"></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band logtab" data-tab="log">
+ <div class="wrap narrow">
+   <form class="panel" id="logForm" autocomplete="off">
+    <h2 id="logTitle">Log an injection</h2>
+    <label for="lPen">Pen</label>
+    <select id="lPen"></select>
+    <label for="lDate">Date <span class="small mute" id="lDateH"></span></label>
+    <div class="clicks" style="grid-template-columns:minmax(0,1fr) auto"><input type="date" id="lDate" class="big"><button type="button" id="lToday" style="font-size:15px;padding:0 14px">Today</button></div>
+    <div class="row">
+     <div style="flex:1.4 1 170px"><label for="lClicks">Clicks</label>
+      <div class="clicks">
+       <button type="button" id="cMinus" aria-label="One click less">−</button>
+       <input type="number" id="lClicks" inputmode="numeric" min="1" step="1">
+       <button type="button" id="cPlus" aria-label="One click more">+</button>
+      </div></div>
+     <div><label for="lMg">or dose (mg)</label><input type="number" id="lMg" class="big" inputmode="decimal" min="0" step="0.05"></div>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="equals" id="equals"></div>
+    <details id="moreBox" class="more">
+     <summary><span id="moreSum">How did your last injection go?</span><span class="small mute" id="moreSub"></span></summary>
+     <p class="note" id="moreHint" style="margin-top:4px"></p>
+     <div id="tags"></div>
+     <label for="lNote">Note</label>
+     <input id="lNote" placeholder="Optional — weight, anything else…">
+    </details>
+    <div class="row" style="margin-top:16px"><button type="button" class="ghost" id="lCancel" hidden>Cancel edit</button><button class="pri" type="submit" id="lSave">Save injection</button></div>
+   </form>
+ </div>
+</section>
+
+<section class="band hist" data-tab="history">
+ <div class="wrap">
+  <h2>Injection history</h2>
+  <div class="lvl" id="lvl" hidden>
+   <div class="lvlhead">
+    <div><span>Estimated level now</span><b id="lvNow"></b></div>
+    <div class="lvside" id="lvSide"></div>
+   </div>
+   <div class="seg rng" id="lvRange"></div>
+   <svg id="lvSvg" role="img" aria-label="Estimated tirzepatide level over time"></svg>
+   <p class="small mute" id="lvNote"></p>
+  </div>
+  <div class="seg" id="hFilter" style="margin-bottom:12px"></div>
+  <div id="hist"></div>
+ </div>
+</section>
+
+
+<section class="band" data-tab="pens">
+ <div class="wrap">
+  <h2>Your pens</h2>
+  <div class="quick"><span>Add a new pen:</span><div class="chips" id="quickAdd" style="margin:0"></div><button class="ghost" id="addPen" type="button">Custom…</button></div>
+  <div id="pens"></div>
+ </div>
+</section>
+
+
+<section class="band" data-tab="more">
+ <div class="wrap" style="margin-bottom:28px">
+  <h2>Stats</h2>
+  <div id="stats"></div>
+ </div>
+ <div class="wrap split">
+  <div>
+   <h2>Dose calculator</h2>
+   <p class="mute" style="margin-top:0">Work out clicks for a dose on any pen, or what a click count gives you.</p>
+   <label for="kPen">Pen strength</label>
+   <select id="kPen"></select>
+   <div class="row">
+    <div><label for="kMg">Dose (mg)</label><input type="number" id="kMg" step="0.05" min="0" inputmode="decimal"></div>
+    <div><label for="kClicks">Clicks</label><input type="number" id="kClicks" step="1" min="0" inputmode="numeric"></div>
+   </div>
+   <div class="equals" id="kOut"></div>
+  </div>
+  <div>
+   <h2>Settings</h2>
+   <label for="sInt">Days between injections</label>
+   <input type="number" id="sInt" min="1" step="1" inputmode="numeric">
+   <p class="note">Mounjaro is usually weekly (7). Used for "next due", injections left and run-out dates.</p>
+   <h2 style="margin-top:28px">Backup</h2>
+   <p class="note" style="margin-top:0">Your data lives only on this phone. Save a backup now and then, and use Restore to bring data over from the old tracker page or another device.</p>
+   <div class="row"><button type="button" id="bSave">Save backup file</button><button type="button" id="bCopy">Copy backup</button></div>
+   <label for="bText">Restore: paste a backup here</label>
+   <textarea id="bText" placeholder="Paste backup text…"></textarea>
+   <div class="row" style="margin-top:8px"><button type="button" class="pri" id="bLoad">Restore pasted backup</button><button type="button" id="bFileBtn">Restore from file</button></div>
+   <input type="file" id="bFile" accept="application/json,.json,.txt" hidden>
+   <p class="note"><b>How the maths works:</b> mg per click = pen strength ÷ clicks per full dose. A pen holds doses × clicks per dose, plus any extra clicks you've found in the pen beyond the labelled doses. Click counts vary between pens and batches — check yours, and keep your prescriber in the loop on the dose you're actually taking.</p>
+   <p class="note" id="sync">Loading your data…</p>
+  </div>
+ </div>
+</section>
+</main>
+
+<nav class="tabs" id="tabs" aria-label="Sections">
+ <button type="button" data-go="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+ <button type="button" data-go="log"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Log</button>
+ <button type="button" data-go="history"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>History</button>
+ <button type="button" data-go="pens"><svg viewBox="0 0 24 24"><rect x="3" y="9" width="14" height="6" rx="2"/><path d="M17 10h3v4h-3M7 11h6"/></svg>Pens</button>
+ <button type="button" data-go="more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>More</button>
+</nav>
+
+<dialog id="penDlg">
+ <form id="penForm" method="dialog">
+  <h2 id="penDlgT">Add a pen</h2>
+  <div class="row">
+   <div><label for="pMg">Pen strength (mg per labelled dose)</label>
+    <select id="pMg"><option>2.5</option><option>5</option><option>7.5</option><option>10</option><option>12.5</option><option>15</option></select></div>
+   <div><label for="pDoses">Labelled doses in pen</label><input type="number" id="pDoses" min="1" step="1" value="4"></div>
+  </div>
+  <div class="row">
+   <div><label for="pCpd">Clicks per full dose</label><input type="number" id="pCpd" min="1" step="1" value="60"></div>
+   <div><label for="pExtra">Extra clicks in pen</label><input type="number" id="pExtra" min="0" step="1" value="0"></div>
+  </div>
+  <div class="row">
+   <div><label for="pPlan">Dose for this pen (optional)</label><input type="number" id="pPlan" min="0" step="0.05" inputmode="decimal"></div>
+   <div><label for="pOpen">Opened on</label><input type="date" id="pOpen"></div>
+  </div>
+  <label for="pName">Name (optional)</label>
+  <input id="pName" placeholder="e.g. Pen #3, December box">
+  <p class="note">"Clicks per full dose" is how many clicks it takes to dial one labelled dose on your pen. Leave "Dose for this pen" empty to use your desired dose. "Extra clicks" is any overfill you can dial after the labelled doses are used — leave 0 if unsure, and edit later.</p>
+  <div class="row" style="margin-top:14px">
+   <button type="button" class="ghost" id="pCancel">Cancel</button>
+   <button type="button" class="ghost" id="pDone">Mark finished</button>
+   <button type="submit" class="pri" id="pSave">Save pen</button>
+  </div>
+ </form>
+</dialog>
+
+<div class="toast" id="toast" role="status"><span id="toastT"></span><button type="button" id="toastU">Undo</button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const parseD=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=parseD(s);d.setDate(d.getDate()+n);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const fmtD=s=>s?parseD(s).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}):'—';
+const fmtDY=s=>s?parseD(s).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'—';
+const daysTo=s=>Math.round((parseD(s)-parseD(today()))/864e5);
+const mg=x=>(Math.round(x*100)/100).toFixed(2).replace(/\.?0+$/,'')||'0';
+const uid=k=>k+'_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+let items=[];          // all docs: pens, shots, settings
+let store=null;        // {put,del}
+let editing=null;      // pen being edited
+let undoFn=null;
+
+const pens=()=>items.filter(x=>x.kind==='pen').sort((a,b)=>(a.created||0)-(b.created||0));
+const shots=()=>items.filter(x=>x.kind==='shot').sort((a,b)=>(b.date+(b.ts||0)).localeCompare(a.date+(a.ts||0)));
+const settings=()=>items.find(x=>x.id==='settings')||{id:'settings',kind:'settings',interval:7,active:null};
+const penName=p=>p?(p.name?p.name+' · ':'')+p.mg+' mg pen':'Deleted pen';
+
+function stats(p){
+  const total=p.doses*p.cpd+(+p.extra||0);
+  const ps=shots().filter(s=>s.pen===p.id);
+  const used=ps.reduce((a,s)=>a+(+s.clicks||0),0);
+  const left=Math.max(0,total-used);
+  const per=p.mg/p.cpd;
+  const want=p.plan||settings().dose;
+  const plan=want?Math.max(1,Math.round(want/per)):(ps[0]?.clicks||p.cpd);
+  const n=Math.floor(left/plan);
+  const rest=left-n*plan;
+  return {total,used,left,per,plan,planMg:plan*per,n,rest,mgLeft:left*per,count:ps.length,last:ps[0]};
+}
+function activePen(){
+  const ps=pens(),s=settings();
+  return ps.find(p=>p.id===s.active&&!p.done)||ps.filter(p=>!p.done).at(-1)||null;
+}
+
+/* ---------- storage ---------- */
+const LS='pen-dose-tracker-v1';
+function localStore(){
+  try{items=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){items=[]}
+  const save=()=>{try{localStorage.setItem(LS,JSON.stringify(items))}catch(e){}};
+  return {put(o){items=items.filter(x=>x.id!==o.id).concat([o]);save();render()},del(id){items=items.filter(x=>x.id!==id);save();render()}};
+}
+const TABS=['home','log','history','pens','more'];
+function show(t,push=true){
+  if(!TABS.includes(t))t='home';
+  document.querySelectorAll('section[data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab===t));
+  document.querySelectorAll('[data-go]').forEach(b=>{if(b.closest('#tabs'))b.toggleAttribute('aria-current',false);});
+  const cur=document.querySelector('#tabs [data-go="'+t+'"]');if(cur)cur.setAttribute('aria-current','page');
+  if(push&&location.hash!=='#'+t)history.replaceState(null,'','#'+t);
+  scrollTo(0,0);
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)show(b.dataset.go)});
+addEventListener('hashchange',()=>show(location.hash.slice(1),false));
+show(location.hash.slice(1)||'home',false);
+function boot(){
+  store=localStore();
+  $('sync').textContent='Saved on this device';
+  try{navigator.storage?.persist?.()}catch(e){}
+  render();
+}
+/* ---------- backup ---------- */
+const backupText=()=>JSON.stringify({app:'pen-dose-tracker',v:1,saved:new Date().toISOString(),items},null,1);
+$('bSave').addEventListener('click',()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([backupText()],{type:'application/json'}));
+  a.download='pen-doses-backup-'+today()+'.json';document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+});
+$('bCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(backupText());flash('Backup copied')}catch(e){$('bText').value=backupText();$('bText').select();flash('Select-all and copy the text in the box')}});
+function restore(txt){
+  let d;try{d=JSON.parse(txt)}catch(e){flash('That doesn\'t look like a backup');return}
+  const inc=(Array.isArray(d)?d:d.items||[]).filter(x=>x&&x.id&&['pen','shot','settings'].includes(x.kind));
+  if(!inc.length){flash('No pens or injections found in that backup');return}
+  const before=items.slice();
+  const ids=new Set(inc.map(x=>x.id));
+  items=items.filter(x=>!ids.has(x.id)).concat(inc);
+  try{localStorage.setItem(LS,JSON.stringify(items))}catch(e){}
+  seenActive=null;seenCalc=null;$('bText').value='';render();
+  const np=inc.filter(x=>x.kind==='pen').length,ns=inc.filter(x=>x.kind==='shot').length;
+  flash(`Restored ${np} pens and ${ns} injections`,()=>{items=before;try{localStorage.setItem(LS,JSON.stringify(items))}catch(e){}render()});
+}
+$('bLoad').addEventListener('click',()=>restore($('bText').value));
+$('bFileBtn').addEventListener('click',()=>$('bFile').click());
+$('bFile').addEventListener('change',async()=>{const f=$('bFile').files[0];if(f)restore(await f.text());$('bFile').value=''});
+
+/* ---------- pen picture ---------- */
+function penSvg(p){
+  const st=p?stats(p):null;
+  const f=st?st.left/st.total:0;
+  const W=600,H=170,x0=150,len=300,wx=x0+20;
+  const liqW=Math.max(0,(len-40)*f);
+  const ticks=p?Array.from({length:p.doses+1},(_,i)=>{const x=wx+(len-40)*(i*p.cpd)/st.total;return `<line x1="${x}" y1="58" x2="${x}" y2="${i%1?66:70}" stroke="#12304a" stroke-opacity=".5"/>`}).join(''):'';
+  const label=p?`${st.left} clicks · ${mg(st.mgLeft)} mg left`:'No pen yet';
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
+   <ellipse cx="300" cy="140" rx="250" ry="8" fill="#000" opacity=".25"/>
+   <rect x="40" y="48" width="${x0-40}" height="64" rx="14" fill="#c9d6e0"/>
+   <rect x="40" y="48" width="${x0-40}" height="18" rx="9" fill="#fff" opacity=".35"/>
+   <rect x="${x0}" y="40" width="${len}" height="80" rx="18" fill="#e9eff4"/>
+   <rect x="${x0}" y="96" width="${len}" height="24" rx="12" fill="#c2cfda"/>
+   <rect x="${wx}" y="56" width="${len-40}" height="40" rx="8" fill="#0d2232"/>
+   <rect x="${wx+(len-40)-liqW}" y="56" width="${liqW}" height="40" rx="8" fill="var(--liq)"/>
+   <rect x="${wx+(len-40)-liqW}" y="58" width="${liqW}" height="8" rx="4" fill="#fff" opacity=".45"/>
+   ${ticks}
+   <rect x="${x0+len}" y="34" width="70" height="92" rx="16" fill="var(--acc)"/>
+   <rect x="${x0+len}" y="34" width="70" height="22" rx="11" fill="#fff" opacity=".25"/>
+   ${Array.from({length:7},(_,i)=>`<line x1="${x0+len+12+i*8}" y1="60" x2="${x0+len+12+i*8}" y2="112" stroke="#000" stroke-opacity=".18" stroke-width="3"/>`).join('')}
+   <rect x="${x0+len+70}" y="66" width="44" height="28" rx="8" fill="#e9eff4"/>
+   <text x="${x0+len/2}" y="30" text-anchor="middle" fill="var(--deepink)" font-family="-apple-system,system-ui,sans-serif" font-weight="800" font-size="20">${esc(label)}</text>
+   <text x="${x0+len+35}" y="150" text-anchor="middle" fill="var(--deepmute)" font-size="13">dial</text>
+   <text x="95" y="150" text-anchor="middle" fill="var(--deepmute)" font-size="13">needle end</text>
+   ${p?`<text x="${wx+(len-40)/2}" y="150" text-anchor="middle" fill="var(--deepmute)" font-size="13">${esc(penName(p))} · ${Math.round(f*100)}% full</text>`:''}
+  </svg>`;
+}
+
+function renderHero(){
+  const p=activePen(),s=settings();
+  $('penPic').innerHTML=penSvg(p);
+  const all=shots(),last=all[0];
+  const due=last?addDays(last.date,s.interval):null;
+  const dd=due!=null?daysTo(due):null;
+  const dueTxt=due==null?'':
+    dd<0?`${-dd} day${dd===-1?'':'s'} overdue`:dd===0?'due today':dd===1?'due tomorrow':`in ${dd} days`;
+  if(last){
+    const lp=pens().find(x=>x.id===last.pen);
+    const ago=Math.max(0,-daysTo(last.date));
+    const pct=Math.min(100,ago/s.interval*100);
+    $('heroLast').innerHTML=`<div class="last"><div class="lt"><div><div class="k">Last dose</div><b>${fmtD(last.date)}</b></div>
+      <div class="ago"><b>${ago}</b><span>${ago===1?'day':'days'} ago</span></div></div>
+     <div class="prog" title="Day ${ago} of ${s.interval}"><i style="width:${pct.toFixed(1)}%"></i></div>
+     <div class="d">${lp?mg(last.clicks*lp.mg/lp.cpd)+' mg':'—'} · ${esc(last.clicks)} clicks${last.site?' · '+esc(last.site):''}</div>
+     <div class="n">Next due ${fmtD(due)} (${esc(dueTxt)})</div></div>`;
+  }else{
+    $('heroLast').innerHTML=`<div class="last"><div class="k">Last dose</div><b>None logged yet</b><div class="d">Tap "Log an injection" to add your first one.</div></div>`;
+  }
+  const hd=$('hDose');
+  if(document.activeElement!==hd)hd.value=s.dose||'';
+  $('hDoseC').textContent=p&&s.dose?`= ${Math.round(s.dose/(p.mg/p.cpd))} clicks on your ${p.mg} mg pen`:'';
+  if(!p){
+    $('heroStats').innerHTML=`<div class="due"><span>Pick the pen you're using to start tracking:</span><div class="quick" style="margin:0"><div class="chips" style="margin:0">${quickBtns()}</div></div></div>`;
+    return;
+  }
+  const st=stats(p);
+  const runOut=st.n>0?addDays(due||today(),(st.n-1)*s.interval):null;
+  $('heroStats').innerHTML=`
+   <div class="stats">
+    <div class="stat acc"><b>${mg(st.mgLeft)} mg</b><span>left in pen (${st.left} of ${st.total} clicks)</span></div>
+    <div class="stat"><b>${st.n}</b><span>more injections of ${mg(st.planMg)} mg (${st.plan} clicks)</span></div>
+    <div class="stat"><b>${mg(st.n*s.interval/7)} wk</b><span>${runOut?'last one around '+fmtD(runOut):'pen is used up'}${st.rest?` · ${st.rest} clicks spare`:''}</span></div>
+    ${shots().length?`<div class="stat"><b>≈ ${mg(levelAt(doseList(),Date.now()))} mg</b><span>in your system now (estimate)</span></div>`:''}
+   </div>`;
+}
+$('hDose').addEventListener('change',()=>{
+  const v=Math.max(0,+$('hDose').value||0);
+  store.put({...settings(),dose:v||null});
+  const p=pens().find(x=>x.id===$('lPen').value);
+  if(p&&v){$('lClicks').value=stats(p).plan;syncMg();renderEq()}
+});
+$('heroStats').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b)quickAdd(+b.dataset.q)});
+
+/* ---------- estimated level (one-compartment, first-order absorption) ---------- */
+// Published tirzepatide figures: half-life ~5 days (120 h); peak 8–72 h after injection (we use 24 h).
+const HL_H=120,TMAX_H=24,KE=Math.LN2/HL_H;
+const KA=(()=>{let lo=KE*1.0001,hi=5;for(let i=0;i<80;i++){const m=(lo+hi)/2,t=Math.log(m/KE)/(m-KE);if(t>TMAX_H)lo=m;else hi=m}return (lo+hi)/2})();
+const unit=(dh)=>dh<=0?0:KA/(KA-KE)*(Math.exp(-KE*dh)-Math.exp(-KA*dh));
+function shotTime(s){const d=parseD(s.date);const t=s.ts?new Date(s.ts):null;if(t&&t.getFullYear()===d.getFullYear()&&t.getMonth()===d.getMonth()&&t.getDate()===d.getDate())return t.getTime();d.setHours(12);return d.getTime()}
+function doseList(){const byId=Object.fromEntries(pens().map(p=>[p.id,p]));return shots().map(s=>{const p=byId[s.pen];return p?{t:shotTime(s),mg:s.clicks*p.mg/p.cpd}:null}).filter(Boolean).sort((a,b)=>a.t-b.t)}
+const levelAt=(ds,t)=>ds.reduce((a,d)=>a+d.mg*unit((t-d.t)/36e5),0);
+const RANGES=[{k:'1m',t:'1 mo',d:30},{k:'3m',t:'3 mo',d:90},{k:'6m',t:'6 mo',d:180},{k:'all',t:'All',d:0}];
+let lvRange='1m';try{lvRange=localStorage.getItem('pen-dose-range')||'1m'}catch(e){}
+document.addEventListener('click',e=>{const b=e.target.closest('#lvRange [data-r]');if(!b)return;lvRange=b.dataset.r;try{localStorage.setItem('pen-dose-range',lvRange)}catch(e){}drawLevel()});
+function drawLevel(){
+  const box=$('lvl'),svg=$('lvSvg');
+  const past=doseList();
+  box.hidden=!past.length;
+  if(!past.length||!svg.clientWidth)return;
+  const s=settings(),now=Date.now(),H=36e5,D=864e5;
+  // planned doses: desired dose on each due date (for the dashed projection)
+  const last=past.at(-1),a=activePen(),planMg=s.dose||(a?stats(a).planMg:last.mg);
+  const plan=[];let nt=last.t+s.interval*D;while(nt<now+15*D+1){if(nt>now)plan.push({t:nt,mg:planMg});nt+=s.interval*D}
+  const all=past.concat(plan);
+  const rd=RANGES.find(r=>r.k===lvRange)||RANGES[0];
+  $('lvRange').innerHTML=RANGES.map(r=>`<button type="button" data-r="${r.k}" aria-pressed="${r.k===rd.k}">${r.t}</button>`).join('');
+  const fut=rd.d&&rd.d<=14?7:14;
+  const t0=rd.d?Math.max(past[0].t-D,now-rd.d*D):past[0].t-D,t1=now+fut*D;
+  const stepT=Math.max(3*H,(t1-t0)/500);
+  const pts=[];for(let t=t0;t<=t1;t+=stepT)pts.push([t,levelAt(t<=now?past:all,t)]);
+  const nowV=levelAt(past,now);
+  const maxV=Math.max(...pts.map(p=>p[1]),0.1)*1.15;
+  const W=svg.clientWidth,Ht=220,L=38,R=8,T=10,B=26;
+  const x=t=>L+(t-t0)/(t1-t0)*(W-L-R),y=v=>T+(1-v/maxV)*(Ht-T-B);
+  const path=arr=>arr.map((p,i)=>(i?'L':'M')+x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1)).join('');
+  const pastPts=pts.filter(p=>p[0]<=now).concat([[now,nowV]]),futPts=[[now,nowV]].concat(pts.filter(p=>p[0]>now));
+  const step=[0.5,1,2,2.5,5,10][[0.5,1,2,2.5,5,10].findIndex(st=>maxV/st<=5)]||10;
+  let grid='';for(let v=step;v<maxV;v+=step)grid+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" stroke-opacity=".12"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${mg(v)}</text>`;
+  grid+=`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="currentColor" stroke-opacity=".3"/><text x="${L-6}" y="${y(0)+4}" text-anchor="end">0 mg</text>`;
+  let xl='';const wk=7*D,first=new Date(t0);first.setHours(0,0,0,0);
+  for(let t=first.getTime()+D;t<t1;t+=D){const d=new Date(t);const span=(t1-t0)/D;const need=span/Math.max(2,Math.floor((W-L-R)/62));const every=[1,2,3,7,14,30,60,90].find(n=>n>=need)||90;if(Math.round((t-now)/D)%every!==0)continue;xl+=`<text x="${x(t)}" y="${Ht-6}" text-anchor="middle">${d.toLocaleDateString(undefined,{day:'numeric',month:'short'})}</text>`}
+  const marks=past.filter(d=>d.t>=t0).map(d=>`<circle cx="${x(d.t)}" cy="${y(0)}" r="4" fill="var(--acc)"/>`).join('')+plan.map(d=>`<circle cx="${x(d.t)}" cy="${y(0)}" r="4" fill="none" stroke="var(--acc)" stroke-width="2"/>`).join('');
+  svg.setAttribute('viewBox',`0 0 ${W} ${Ht}`);
+  svg.style.color='var(--ink)';
+  svg.innerHTML=`${grid}${xl}
+   <path d="${path(pastPts)}L${x(now)} ${y(0)}L${x(pastPts[0][0])} ${y(0)}Z" fill="var(--lc)" fill-opacity=".15"/>
+   <path d="${path(pastPts)}" fill="none" stroke="var(--lc)" stroke-width="2.5"/>
+   <path d="${path(futPts)}" fill="none" stroke="var(--lc)" stroke-width="2" stroke-dasharray="5 5" stroke-opacity=".7"/>
+   <line x1="${x(now)}" x2="${x(now)}" y1="${T}" y2="${y(0)}" stroke="var(--acc)" stroke-width="1.5"/>
+   <circle cx="${x(now)}" cy="${y(nowV)}" r="5" fill="var(--acc)" stroke="#fff" stroke-width="2"/>
+   <text x="${Math.min(x(now)+6,W-40)}" y="${T+10}" style="fill:var(--acc);font-weight:700">now</text>${marks}<g id="lvTip"></g>`;
+  lvSt={t0,t1,now,W,L,R,x,y,past,all,plan};
+  if(lvTipT!=null&&lvTipT>=t0&&lvTipT<=t1)showTip(lvTipT);else lvTipT=null;
+  $('lvNow').textContent=`≈ ${mg(nowV)} mg`;
+  // peak after last dose, and level just before next due dose (no new dose)
+  let pk=0;for(let t=last.t;t<=last.t+4*D;t+=H)pk=Math.max(pk,levelAt(past,t));
+  const due=last.t+s.interval*D,trough=levelAt(past,due);
+  const sim=Array.from({length:10},(_,i)=>({t:i*s.interval*D,mg:planMg}));let ss=0;for(let t=9*s.interval*D;t<10*s.interval*D;t+=H)ss=Math.max(ss,levelAt(sim,t));
+  $('lvSide').innerHTML=`<div>Peak after last dose<strong>≈ ${mg(pk)} mg</strong></div><div>Just before next dose<strong>≈ ${mg(trough)} mg</strong></div>`;
+  $('lvNote').textContent=`Estimate based on a half-life of about 5 days. Dashed: your next planned doses.`;
+}
+const lvRO=new ResizeObserver(()=>drawLevel());lvRO.observe($('lvSvg'));
+/* tap or drag on the curve: date + estimated level at that point */
+let lvSt=null,lvTipT=null,lvDrag=false;
+function showTip(t){
+  const g=$('lvTip');if(!g||!lvSt)return;
+  const {t0,t1,now,W,L,R,x,y,past,all,plan}=lvSt,D=864e5;
+  t=Math.min(t1,Math.max(t0,t));lvTipT=t;
+  const v=levelAt(t<=now?past:all,t),X=x(t),Y=y(v);
+  const near=past.concat(plan).find(d=>Math.abs(d.t-t)<D/2);
+  const d=new Date(t);
+  const l1=d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})+(Math.abs(t-now)<D/2?' · now':t>now?' · forecast':'');
+  const l2=`≈ ${mg(v)} mg${near?` · ${near.t>now?'planned ':''}dose ${mg(near.mg)} mg`:''}`;
+  const bw=Math.max(l1.length,l2.length)*6.6+20,bh=40;
+  const bx=Math.min(W-R-bw,Math.max(L,X-bw/2)),by=Y-bh-12<0?Y+12:Y-bh-12;
+  g.innerHTML=`<line x1="${X}" x2="${X}" y1="${lvSt.y(0)}" y2="${Y}" stroke="var(--ink)" stroke-opacity=".5" stroke-dasharray="3 3"/>
+   <circle cx="${X}" cy="${Y}" r="5.5" fill="var(--lc)" stroke="var(--bg)" stroke-width="2"/>
+   <rect class="tipbox" x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="8"/>
+   <text class="tiptx" x="${bx+10}" y="${by+16}">${esc(l1)}</text>
+   <text class="tiptx" x="${bx+10}" y="${by+32}" style="font-weight:600">${esc(l2)}</text>`;
+}
+const tipAt=e=>{if(!lvSt)return;const r=$('lvSvg').getBoundingClientRect();const px=e.clientX-r.left;const {t0,t1,W,L,R}=lvSt;showTip(t0+(px-L)/(W-L-R)*(t1-t0))};
+$('lvSvg').addEventListener('pointerdown',e=>{lvDrag=true;tipAt(e)});
+$('lvSvg').addEventListener('pointermove',e=>{if(lvDrag||e.pointerType==='mouse')tipAt(e)});
+addEventListener('pointerup',()=>{lvDrag=false});
+addEventListener('pointercancel',()=>{lvDrag=false});
+document.addEventListener('pointerdown',e=>{if(lvTipT!=null&&!e.target.closest('#lvSvg')){lvTipT=null;const g=$('lvTip');if(g)g.innerHTML=''}});
+
+function penOpts(sel,includeDone){
+  return pens().filter(p=>includeDone||!p.done||p.id===sel).map(p=>`<option value="${esc(p.id)}"${p.id===sel?' selected':''}>${esc(penName(p))}${p.done?' (finished)':''}</option>`).join('');
+}
+let seenActive=null,editShot=null;
+function renderLog(){
+  const a=activePen();
+  let sel=$('lPen').value,reset=false;
+  if(!editShot&&a&&a.id!==seenActive){sel=a.id;reset=true}
+  seenActive=a?.id??null;
+  if(!pens().some(p=>p.id===sel&&(!p.done||editShot))){sel=a?.id;reset=true}
+  $('lPen').innerHTML=penOpts(sel,!!editShot)||'<option value="">Add a pen first</option>';
+  if(sel)$('lPen').value=sel;
+  $('lSave').disabled=!sel;
+  const p=pens().find(x=>x.id===sel);
+  if(p&&!editShot&&(reset||!$('lClicks').value)) $('lClicks').value=stats(p).plan;
+  syncMg();renderEq();loadPrev();
+}
+/* ---------- note tags ---------- */
+const TAGS=[
+ {k:'appetite',t:'Appetite',o:['High','Normal','Low','Very low']},
+ {k:'effects',t:'Side effects',o:['None','Mild','Moderate','Strong']},
+ {k:'symptoms',t:'Which ones',multi:true,o:['Nausea','Vomiting','Heartburn','Burping','Constipation','Diarrhoea','Fatigue','Headache','Dizziness','Injection site']}
+];
+let tagState={appetite:'',effects:'',symptoms:[]},tagFor=undefined;
+const blankTags=()=>({appetite:'',effects:'',symptoms:[]});
+const tagsOf=s=>({appetite:s?.appetite||'',effects:s?.effects||'',symptoms:(s?.symptoms||[]).slice()});
+// Tags + note on a shot describe how the time AFTER that injection went.
+function prevShot(){const d=$('lDate').value||today();return shots().find(s=>s.date<=d)||null}
+function loadPrev(){
+  if(editShot){renderMore();return}
+  const t=prevShot(),id=t?t.id:null;
+  if(id!==tagFor){tagFor=id;tagState=tagsOf(t);$('lNote').value=t?.note||'';$('moreBox').open=false}
+  renderMore();
+}
+function renderMore(){
+  const t=editShot||(tagFor?items.find(x=>x.id===tagFor):null);
+  $('moreBox').hidden=!t;
+  if(!t){return}
+  const p=pens().find(x=>x.id===t.pen);
+  $('moreSum').textContent=editShot?'How it went after this injection':'How did your last injection go?';
+  const n=[tagState.appetite,tagState.effects,...tagState.symptoms].filter(Boolean).length+($('lNote').value.trim()?1:0);
+  $('moreSub').textContent=`${fmtD(t.date)} · ${p?mg(t.clicks*p.mg/p.cpd)+' mg':t.clicks+' clicks'}${n?` · ${n} filled in`:''}`;
+  $('moreHint').textContent=editShot?'Appetite, side effects and notes describe the days after this injection.':`Saved with your injection on ${fmtD(t.date)}, covering the days since then.`;
+  renderTags();
+}
+$('lNote').addEventListener('input',()=>{const n=$('moreSub');if(n)renderMore()});
+function renderTags(){
+  $('tags').innerHTML=TAGS.filter(g=>g.k!=='symptoms'||(tagState.effects&&tagState.effects!=='None')||tagState.symptoms.length).map(g=>`<div class="tg"><div class="t">${g.t}</div><div class="chips">${g.o.map(o=>{const on=g.multi?tagState[g.k].includes(o):tagState[g.k]===o;return `<button type="button" data-g="${g.k}" data-o="${o}" aria-pressed="${on}">${o}</button>`}).join('')}</div></div>`).join('');
+}
+$('tags').addEventListener('click',e=>{
+  const b=e.target.closest('[data-g]');if(!b)return;
+  const g=b.dataset.g,o=b.dataset.o;
+  if(g==='symptoms'){const a=tagState.symptoms;tagState.symptoms=a.includes(o)?a.filter(x=>x!==o):a.concat([o])}
+  else tagState[g]=tagState[g]===o?'':o;
+  if(g==='effects'&&tagState.effects==='None')tagState.symptoms=[];
+  renderMore();
+});
+function renderEq(){
+  const p=pens().find(x=>x.id===$('lPen').value);
+  if(!p){$('equals').innerHTML='';$('chips').innerHTML='';return}
+  const st=stats(p),c=+$('lClicks').value||0;
+  const chip=(t,v)=>`<button type="button" data-c="${v}">${t}</button>`;
+  $('chips').innerHTML=[chip(`My dose · ${st.plan}`,st.plan),chip(`Half · ${Math.round(p.cpd/2)}`,Math.round(p.cpd/2)),chip(`Full · ${p.cpd}`,p.cpd)].join('');
+  const over=c>st.left;
+  $('equals').innerHTML=`${c} clicks = <b>${mg(c*st.per)} mg</b><br><span class="small mute">${st.per.toFixed(3)} mg per click · after this: ${Math.max(0,st.left-c)} clicks (${mg(Math.max(0,st.left-c)*st.per)} mg) left</span>${over?`<br><span class="warn small">That's more than the ${st.left} clicks left in this pen.</span>`:''}`;
+}
+const logPen=()=>pens().find(x=>x.id===$('lPen').value);
+function syncMg(){const p=logPen();if(p&&document.activeElement!==$('lMg'))$('lMg').value=$('lClicks').value?mg((+$('lClicks').value)*p.mg/p.cpd):''}
+const setClicks=v=>{$('lClicks').value=v;syncMg();renderEq()};
+$('lPen').addEventListener('change',()=>{const p=logPen();if(p)setClicks(stats(p).plan)});
+$('lClicks').addEventListener('input',()=>{syncMg();renderEq()});
+$('lMg').addEventListener('input',()=>{const p=logPen();if(!p)return;const v=+$('lMg').value||0;$('lClicks').value=v?Math.max(1,Math.round(v/(p.mg/p.cpd))):'';renderEq()});
+$('lMg').addEventListener('blur',syncMg);
+$('cMinus').addEventListener('click',()=>setClicks(Math.max(1,(+$('lClicks').value||1)-1)));
+$('cPlus').addEventListener('click',()=>setClicks((+$('lClicks').value||0)+1));
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setClicks(b.dataset.c)});
+let dateTouched=false;
+function dateHint(){const d=$('lDate').value;if(!d){$('lDateH').textContent='';return}const n=-daysTo(d);$('lDateH').textContent=n===0?'· today':n===1?'· yesterday':n>1?`· ${n} days ago`:`· in ${-n} days`}
+function setToday(){$('lDate').value=today();dateTouched=false;dateHint();if(typeof loadPrev==='function'&&store)loadPrev()}
+$('lToday').addEventListener('click',setToday);
+$('lDate').addEventListener('change',()=>{dateTouched=true;dateHint();loadPrev()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dateTouched)setToday()});
+function resetForm(){
+  editShot=null;tagFor=undefined;tagState=blankTags();
+  $('lNote').value='';$('moreBox').open=false;setToday();
+  $('lSave').textContent='Save injection';$('lCancel').hidden=true;$('logTitle').textContent='Log an injection';$('logForm').classList.remove('editing');
+  $('lClicks').value='';$('lPen').value='';seenActive=null;
+}
+function startEdit(s){
+  editShot=s;
+  $('lPen').innerHTML=penOpts(s.pen,true);$('lPen').value=s.pen;
+  $('lDate').value=s.date;dateTouched=true;dateHint();
+  $('lClicks').value=s.clicks;$('lNote').value=s.note||'';
+  tagState=tagsOf(s);$('moreBox').open=false;
+  $('lSave').textContent='Update injection';$('lCancel').hidden=false;$('logForm').classList.add('editing');
+  syncMg();renderEq();renderMore();
+  $('logTitle').textContent='Edit injection';show('log');
+}
+$('lCancel').addEventListener('click',()=>{resetForm();render();show('history')});
+$('logForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const pen=$('lPen').value,clicks=Math.round(+$('lClicks').value);
+  if(!pen||!(clicks>0)){flash('Choose a pen and enter clicks');return}
+  const was=editShot,info={...tagState,symptoms:tagState.symptoms.slice(),note:$('lNote').value.trim()};
+  const date=$('lDate').value||today();
+  let o,prev=null,prevNew=null;
+  if(was){o={...was,pen,date,clicks,...info}}
+  else{
+    o={kind:'shot',id:uid('shot'),ts:Date.now(),pen,date,clicks,appetite:'',effects:'',symptoms:[],note:''};
+    prev=tagFor?items.find(x=>x.id===tagFor):null;
+    if(prev){const old={...tagsOf(prev),note:prev.note||''};if(JSON.stringify(old)!==JSON.stringify(info))prevNew={...prev,...info};else prev=null}
+  }
+  const pp=pens().find(p=>p.id===pen);
+  resetForm();
+  if(prevNew)store.put(prevNew);
+  store.put(o);
+  if(!was){const s=settings();if(s.active!==pen)store.put({...s,active:pen})}
+  show(was?'history':'home');
+  flash(was?'Injection updated':`Logged ${clicks} clicks (${mg(clicks*pp.mg/pp.cpd)} mg)${prevNew?' and notes for '+fmtD(prev.date):''}`,()=>{if(was)store.put(was);else{store.del(o.id);if(prev)store.put(prev)}});
+});
+
+/* ---------- pens ---------- */
+function renderPens(){
+  const ps=pens(),a=activePen();
+  if(!ps.length){$('pens').innerHTML=`<div class="empty"><h3>No pens yet</h3><p class="mute">Add the pen you're using — its strength, how many clicks make one full dose, and the dose you actually take.</p><button class="pri" type="button" data-act="add">Add your first pen</button></div>`;return}
+  $('pens').innerHTML=`<div class="cards">${ps.slice().reverse().map(p=>{const st=stats(p);return `
+   <div class="pen${a&&a.id===p.id?' on':''}">
+    <div class="top" style="margin:0"><h3>${esc(penName(p))}</h3><span class="small mute">${p.done?'Finished':a&&a.id===p.id?'In use':'Spare'}</span></div>
+    <div class="bar"><i style="width:${(st.left/st.total*100).toFixed(1)}%"></i></div>
+    <div class="small mute">${st.left} of ${st.total} clicks left</div>
+    <dl>
+     <dt>Left in pen</dt><dd>${mg(st.mgLeft)} mg</dd>
+     <dt>Per click</dt><dd>${st.per.toFixed(3)} mg</dd>
+     <dt>My dose</dt><dd>${mg(st.planMg)} mg · ${st.plan} clicks</dd>
+     <dt>Injections left</dt><dd>${st.n}${st.rest?` + ${st.rest} clicks`:''}</dd>
+     <dt>Logged so far</dt><dd>${st.count} · ${mg(st.used*st.per)} mg</dd>
+     <dt>Opened</dt><dd>${fmtDY(p.opened)}</dd>
+    </dl>
+    <div class="row" style="margin-top:10px">
+     ${!p.done&&!(a&&a.id===p.id)?`<button type="button" data-act="use" data-id="${esc(p.id)}">Use this pen</button>`:''}
+     <button type="button" class="ghost" data-act="edit" data-id="${esc(p.id)}">Edit</button>
+    </div>
+   </div>`}).join('')}</div>`;
+}
+$('pens').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const p=pens().find(x=>x.id===b.dataset.id);
+  if(b.dataset.act==='add')openPen(null);
+  if(b.dataset.act==='edit')openPen(p);
+  if(b.dataset.act==='use')store.put({...settings(),active:p.id});
+});
+$('addPen').addEventListener('click',()=>openPen(null));
+function quickBtns(){return STR.map(m=>`<button type="button" data-q="${m}">+ ${m} mg pen</button>`).join('')}
+function quickAdd(m){
+  const o={kind:'pen',id:uid('pen'),created:Date.now(),done:false,mg:m,doses:4,cpd:60,extra:0,plan:null,opened:today(),name:''};
+  const prev=settings().active;
+  store.put(o);store.put({...settings(),active:o.id});
+  flash(`Added a ${m} mg pen (${4*60} clicks) and set it in use`,()=>{store.del(o.id);store.put({...settings(),active:prev})});
+}
+$('quickAdd').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b)quickAdd(+b.dataset.q)});
+function openPen(p){
+  editing=p;
+  $('penDlgT').textContent=p?'Edit pen':'Add a pen';
+  $('pMg').value=String(p?.mg??5);
+  $('pDoses').value=p?.doses??4;
+  $('pCpd').value=p?.cpd??60;
+  $('pExtra').value=p?.extra??0;
+  $('pPlan').value=p?.plan??'';
+  $('pOpen').value=p?.opened??today();
+  $('pName').value=p?.name??'';
+  $('pDone').style.display=p?'':'none';
+  $('pDone').textContent=p?.done?'Mark in use':'Mark finished';
+  try{$('penDlg').showModal()}catch(e){$('penDlg').setAttribute('open','')}
+}
+const closeDlg=()=>{try{$('penDlg').close()}catch(e){$('penDlg').removeAttribute('open')}};
+$('pCancel').addEventListener('click',closeDlg);
+$('pDone').addEventListener('click',()=>{if(editing){store.put({...editing,done:!editing.done});closeDlg()}});
+$('penForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const o={...(editing||{kind:'pen',id:uid('pen'),created:Date.now(),done:false}),
+    mg:+$('pMg').value,doses:Math.max(1,Math.round(+$('pDoses').value||4)),cpd:Math.max(1,Math.round(+$('pCpd').value||60)),
+    extra:Math.max(0,Math.round(+$('pExtra').value||0)),plan:+$('pPlan').value||null,opened:$('pOpen').value||today(),name:$('pName').value.trim()};
+  store.put(o);
+  if(!editing)store.put({...settings(),active:o.id});
+  closeDlg();
+});
+
+/* ---------- calculator ---------- */
+const STR=[2.5,5,7.5,10,12.5,15];
+function renderCalcOpts(){
+  const cur=$('kPen').value;
+  const own=pens().filter(p=>!p.done).map(p=>`<option value="p:${esc(p.id)}">${esc(penName(p))} (${p.cpd} clicks/dose)</option>`).join('');
+  const gen=STR.map(m=>`<option value="g:${m}">${m} mg pen (60 clicks/dose)</option>`).join('');
+  $('kPen').innerHTML=(own?`<optgroup label="Your pens">${own}</optgroup>`:'')+`<optgroup label="Generic">${gen}</optgroup>`;
+  if([...$('kPen').options].some(o=>o.value===cur))$('kPen').value=cur;
+  const a=activePen();
+  if(a&&a.id!==seenCalc){$('kPen').value='p:'+a.id;const k=calcPen();$('kClicks').value=Math.round((+$('kMg').value||0)/(k.mg/k.cpd))}
+  seenCalc=a?.id??null;
+}
+let seenCalc=null;
+function calcPen(){const v=$('kPen').value;if(v.startsWith('p:')){const p=pens().find(x=>'p:'+x.id===v);if(p)return {mg:p.mg,cpd:p.cpd}}return {mg:+v.slice(2)||5,cpd:60}}
+function calcOut(){
+  const k=calcPen(),per=k.mg/k.cpd,c=+$('kClicks').value||0;
+  $('kOut').innerHTML=`<b>${c} clicks = ${mg(c*per)} mg</b><br><span class="small mute">${per.toFixed(3)} mg per click · a full ${k.mg} mg dose is ${k.cpd} clicks · a ${k.mg} mg pen of 4 doses gives ${c?Math.floor(4*k.cpd/c):'—'} injections at this size</span>`;
+}
+$('kMg').addEventListener('input',()=>{const k=calcPen();$('kClicks').value=Math.round((+$('kMg').value||0)/(k.mg/k.cpd));calcOut()});
+$('kClicks').addEventListener('input',()=>{const k=calcPen();$('kMg').value=mg((+$('kClicks').value||0)*k.mg/k.cpd);calcOut()});
+$('kPen').addEventListener('change',()=>{const k=calcPen();$('kClicks').value=Math.round((+$('kMg').value||0)/(k.mg/k.cpd));calcOut()});
+
+/* ---------- history ---------- */
+let histF='all',showAll=false;
+function renderStats(){
+  const all=shots(),byId=Object.fromEntries(pens().map(p=>[p.id,p]));
+  if(!all.length){$('stats').innerHTML='<p class="mute" style="margin:0">Stats appear once you log injections.</p>';return}
+  const dose=s=>{const p=byId[s.pen];return p?s.clicks*p.mg/p.cpd:0};
+  const tc=all.reduce((x,s)=>x+(+s.clicks||0),0),tm=all.reduce((x,s)=>x+dose(s),0);
+  const gap=all.length>1?Math.round((parseD(all[0].date)-parseD(all.at(-1).date))/864e5/(all.length-1)*10)/10:null;
+  const since=-daysTo(all.at(-1).date),used=pens().filter(p=>all.some(s=>s.pen===p.id)).length;
+  const box=(v,t)=>`<div><b>${v}</b><span>${t}</span></div>`;
+  $('stats').innerHTML=`<div class="hsum">${[
+    box(all.length,'injections'),box(mg(tm)+' mg','total dose'),box(tc,'clicks used'),box(gap==null?'—':gap+' d','average gap'),
+    box(mg(tm/all.length)+' mg','average dose'),box(used,'pens used'),box(Math.round(since/7*10)/10+' wk','since first dose'),box(parseD(all.at(-1).date).toLocaleDateString(undefined,{day:'numeric',month:'short'}),'first dose')
+  ].join('')}</div>`;
+}
+function renderHist(){
+  const a=activePen(),byId=Object.fromEntries(pens().map(p=>[p.id,p]));
+  if(histF==='pen'&&!a)histF='all';
+  $('hFilter').innerHTML=[['all','All pens'],...(a?[['pen','Current pen']]:[])].map(([k,t])=>`<button type="button" data-f="${k}" aria-pressed="${histF===k}">${t}</button>`).join('');
+  const all=shots();
+  const leftAfter={};
+  for(const p of pens()){let u=0;const tot=p.doses*p.cpd+(+p.extra||0);all.filter(s=>s.pen===p.id).slice().reverse().forEach(s=>{u+=+s.clicks||0;leftAfter[s.id]=tot-u})}
+  const list=histF==='pen'?all.filter(s=>s.pen===a.id):all;
+  if(!list.length){$('hist').innerHTML=`<div class="empty mute">Injections you log will appear here.</div>`;return}
+  const dose=s=>{const p=byId[s.pen];return p?s.clicks*p.mg/p.cpd:0};
+  const shown=showAll?list:list.slice(0,12);
+  $('hist').innerHTML=`<div class="shots">${shown.map(s=>{const p=byId[s.pen];const ago=-daysTo(s.date);
+   const tags=[s.appetite&&`<span class="tag">Appetite: ${esc(s.appetite)}</span>`,s.effects&&`<span class="tag${s.effects==='Strong'?' s3':''}">Side effects: ${esc(s.effects)}</span>`,...(s.symptoms||[]).map(x=>`<span class="tag">${esc(x)}</span>`)].filter(Boolean).join('');
+   return `<div class="shot${editShot&&editShot.id===s.id?' editing':''}">
+    <div class="big"><b>${esc(s.clicks)}</b><span>clicks</span></div>
+    <div><div class="w">${fmtDY(s.date)} <span class="m">· ${ago===0?'today':ago===1?'yesterday':ago>0?ago+' days ago':'planned'}</span></div>
+     <div class="m"><b style="color:var(--ink)">${p?mg(dose(s))+' mg':'—'}</b> · ${esc(penName(p))}${s.site?' · '+esc(s.site):''}${s.id in leftAfter?` · ${Math.max(0,leftAfter[s.id])} clicks left after`:''}</div>
+     ${tags?`<div class="tags"><span class="m">Afterwards:</span>${tags}</div>`:''}${s.note?`<div class="m" style="margin-top:4px">${esc(s.note)}</div>`:''}</div>
+    <div class="act"><button type="button" class="link" data-ed="${esc(s.id)}">Edit</button><button type="button" class="link" data-del="${esc(s.id)}">Delete</button></div>
+   </div>`}).join('')}</div>${list.length>12?`<div class="row" style="margin-top:12px"><button type="button" id="hMore">${showAll?'Show fewer':'Show all '+list.length}</button></div>`:''}`;
+}
+$('hFilter').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;histF=b.dataset.f;renderHist()});
+$('hist').addEventListener('click',e=>{
+  if(e.target.closest('#hMore')){showAll=!showAll;renderHist();return}
+  const ed=e.target.closest('[data-ed]');
+  if(ed){const s=items.find(x=>x.id===ed.dataset.ed);if(s){startEdit(s);renderHist()}return}
+  const b=e.target.closest('[data-del]');if(!b)return;
+  const s=items.find(x=>x.id===b.dataset.del);if(!s)return;
+  if(editShot&&editShot.id===s.id)resetForm();
+  store.del(s.id);flash('Injection deleted',()=>store.put(s));
+});
+
+/* ---------- settings ---------- */
+$('sInt').addEventListener('change',()=>{const v=Math.max(1,Math.round(+$('sInt').value||7));$('sInt').value=v;store.put({...settings(),interval:v})});
+
+/* ---------- toast ---------- */
+let tt=null;
+function flash(msg,undo){
+  undoFn=undo||null;$('toastT').textContent=msg;$('toastU').style.display=undo?'':'none';
+  $('toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('show'),6000);
+}
+$('toastU').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('toast').classList.remove('show')});
+
+function render(){
+  $('quickAdd').innerHTML=quickBtns();
+  renderHero();drawLevel();renderLog();renderPens();renderCalcOpts();calcOut();renderHist();renderStats();
+  if(document.activeElement!==$('sInt'))$('sInt').value=settings().interval;
+}
+
+setToday();
+$('kMg').value=2.5;$('kClicks').value=30;
+boot();
+}
+if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
