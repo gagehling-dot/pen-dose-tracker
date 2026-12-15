@@ -102,8 +102,9 @@ input.big{text-align:center;font-weight:700;font-size:20px}
 .tg{margin-top:12px}
 .tg .t{font-size:14px;font-weight:600;margin-bottom:6px}
 .tg .chips{margin-top:0}
-.tg button[aria-pressed=true]{background:var(--deep);border-color:var(--deep);color:#fff}
-:root[data-theme=dark] .tg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc)}
+.chips button{border-color:light-dark(var(--line),#3d566a)}
+.tg button{background:var(--bg)}
+.tg button[aria-pressed=true]{background:light-dark(#12304a,#9fd8f0);border-color:light-dark(#12304a,#9fd8f0);color:light-dark(#fff,#0b1a26)}
 .hist{background:var(--card)}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{min-height:40px;padding:6px 14px;font-size:14px;background:var(--bg)}
@@ -167,6 +168,7 @@ details.more[open]{padding-bottom:14px}
 .note{font-size:13px;color:var(--mute);margin-top:10px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 </style>
+<script>try{const t=localStorage.getItem('pen-dose-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -269,6 +271,9 @@ details.more[open]{padding-bottom:14px}
   </div>
   <div>
    <h2>Settings</h2>
+   <label id="sThemeL">Appearance</label>
+   <div class="seg" id="sTheme" role="group" aria-labelledby="sThemeL"><button type="button" data-th="auto">Auto</button><button type="button" data-th="light">Light</button><button type="button" data-th="dark">Dark</button></div>
+   <p class="note">Auto follows your phone's light/dark setting.</p>
    <label for="sInt">Days between injections</label>
    <input type="number" id="sInt" min="1" step="1" inputmode="numeric">
    <p class="note">Mounjaro is usually weekly (7). Used for "next due", injections left and run-out dates.</p>
@@ -830,6 +835,13 @@ $('hist').addEventListener('click',e=>{
 });
 
 /* ---------- settings ---------- */
+/* appearance: stored on this device only */
+function renderTheme(){const t=document.documentElement.dataset.theme||'auto';$('sTheme').querySelectorAll('[data-th]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.th===t))}
+$('sTheme').addEventListener('click',e=>{const b=e.target.closest('[data-th]');if(!b)return;const t=b.dataset.th;
+  if(t==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=t;
+  try{t==='auto'?localStorage.removeItem('pen-dose-theme'):localStorage.setItem('pen-dose-theme',t)}catch(e){}
+  renderTheme();drawLevel()});
+renderTheme();
 $('sInt').addEventListener('change',()=>{const v=Math.max(1,Math.round(+$('sInt').value||7));$('sInt').value=v;store.put({...settings(),interval:v})});
 
 /* ---------- toast ---------- */
