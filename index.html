@@ -184,7 +184,7 @@ details.more[open]{padding-bottom:14px}
    <div>
     <div class="want">
      <label for="hDose">My desired dose</label>
-     <div class="wantrow"><input type="number" id="hDose" inputmode="decimal" min="0" step="0.05" placeholder="e.g. 2.5"><span>mg</span><span id="hDoseC" class="mute small"></span></div>
+     <div class="wantrow"><input type="number" id="hDose" inputmode="decimal" min="0" step="any" placeholder="e.g. 2.5"><span>mg</span><span id="hDoseC" class="mute small"></span></div>
     </div>
     <div id="heroStats"></div>
    </div>
@@ -194,7 +194,7 @@ details.more[open]{padding-bottom:14px}
 
 <section class="band logtab" data-tab="log">
  <div class="wrap narrow">
-   <form class="panel" id="logForm" autocomplete="off">
+   <form class="panel" id="logForm" autocomplete="off" novalidate>
     <h2 id="logTitle">Log an injection</h2>
     <label for="lPen">Pen</label>
     <select id="lPen"></select>
@@ -207,7 +207,7 @@ details.more[open]{padding-bottom:14px}
        <input type="number" id="lClicks" inputmode="numeric" min="1" step="1">
        <button type="button" id="cPlus" aria-label="One click more">+</button>
       </div></div>
-     <div><label for="lMg">or dose (mg)</label><input type="number" id="lMg" class="big" inputmode="decimal" min="0" step="0.05"></div>
+     <div><label for="lMg">or dose (mg)</label><input type="number" id="lMg" class="big" inputmode="decimal" min="0" step="any"></div>
     </div>
     <div class="chips" id="chips"></div>
     <div class="equals" id="equals"></div>
@@ -262,7 +262,7 @@ details.more[open]{padding-bottom:14px}
    <label for="kPen">Pen strength</label>
    <select id="kPen"></select>
    <div class="row">
-    <div><label for="kMg">Dose (mg)</label><input type="number" id="kMg" step="0.05" min="0" inputmode="decimal"></div>
+    <div><label for="kMg">Dose (mg)</label><input type="number" id="kMg" step="any" min="0" inputmode="decimal"></div>
     <div><label for="kClicks">Clicks</label><input type="number" id="kClicks" step="1" min="0" inputmode="numeric"></div>
    </div>
    <div class="equals" id="kOut"></div>
@@ -307,12 +307,12 @@ details.more[open]{padding-bottom:14px}
    <div><label for="pExtra">Extra clicks in pen</label><input type="number" id="pExtra" min="0" step="1" value="0"></div>
   </div>
   <div class="row">
-   <div><label for="pPlan">Dose for this pen (optional)</label><input type="number" id="pPlan" min="0" step="0.05" inputmode="decimal"></div>
+   <div><label for="pPlan">Starting dose (optional)</label><input type="number" id="pPlan" min="0" step="any" inputmode="decimal"></div>
    <div><label for="pOpen">Opened on</label><input type="date" id="pOpen"></div>
   </div>
   <label for="pName">Name (optional)</label>
   <input id="pName" placeholder="e.g. Pen #3, December box">
-  <p class="note">"Clicks per full dose" is how many clicks it takes to dial one labelled dose on your pen. Leave "Dose for this pen" empty to use your desired dose. "Extra clicks" is any overfill you can dial after the labelled doses are used — leave 0 if unsure, and edit later.</p>
+  <p class="note">"Clicks per full dose" is how many clicks it takes to dial one labelled dose on your pen. "Starting dose" is only used before your first logged injection; after that the app always suggests your last dose. "Extra clicks" is any overfill you can dial after the labelled doses are used — leave 0 if unsure, and edit later.</p>
   <div class="row" style="margin-top:14px">
    <button type="button" class="ghost" id="pCancel">Cancel</button>
    <button type="button" class="ghost" id="pDone">Mark finished</button>
@@ -353,7 +353,7 @@ function stats(p){
   const used=ps.reduce((a,s)=>a+(+s.clicks||0),0);
   const left=Math.max(0,total-used);
   const per=p.mg/p.cpd;
-  const want=p.plan||settings().dose;
+  const want=settings().dose||p.plan;
   const plan=want?Math.max(1,Math.round(want/per)):(ps[0]?.clicks||p.cpd);
   const n=Math.floor(left/plan);
   const rest=left-n*plan;
@@ -576,7 +576,7 @@ document.addEventListener('pointerdown',e=>{if(lvTipT!=null&&!e.target.closest('
 function penOpts(sel,includeDone){
   return pens().filter(p=>includeDone||!p.done||p.id===sel).map(p=>`<option value="${esc(p.id)}"${p.id===sel?' selected':''}>${esc(penName(p))}${p.done?' (finished)':''}</option>`).join('');
 }
-let seenActive=null,editShot=null;
+let seenActive=null,editShot=null,clicksTouched=false; // clicksTouched: user changed the amount by hand
 function renderLog(){
   const a=activePen();
   let sel=$('lPen').value,reset=false;
@@ -587,7 +587,7 @@ function renderLog(){
   if(sel)$('lPen').value=sel;
   $('lSave').disabled=!sel;
   const p=pens().find(x=>x.id===sel);
-  if(p&&!editShot&&(reset||!$('lClicks').value)) $('lClicks').value=stats(p).plan;
+  if(p&&!editShot&&(reset||!clicksTouched||!$('lClicks').value)) $('lClicks').value=stats(p).plan;
   syncMg();renderEq();loadPrev();
 }
 /* ---------- note tags ---------- */
@@ -641,10 +641,10 @@ function renderEq(){
 }
 const logPen=()=>pens().find(x=>x.id===$('lPen').value);
 function syncMg(){const p=logPen();if(p&&document.activeElement!==$('lMg'))$('lMg').value=$('lClicks').value?mg((+$('lClicks').value)*p.mg/p.cpd):''}
-const setClicks=v=>{$('lClicks').value=v;syncMg();renderEq()};
-$('lPen').addEventListener('change',()=>{const p=logPen();if(p)setClicks(stats(p).plan)});
-$('lClicks').addEventListener('input',()=>{syncMg();renderEq()});
-$('lMg').addEventListener('input',()=>{const p=logPen();if(!p)return;const v=+$('lMg').value||0;$('lClicks').value=v?Math.max(1,Math.round(v/(p.mg/p.cpd))):'';renderEq()});
+const setClicks=v=>{clicksTouched=true;$('lClicks').value=v;syncMg();renderEq()};
+$('lPen').addEventListener('change',()=>{const p=logPen();if(p){setClicks(stats(p).plan);clicksTouched=false}});
+$('lClicks').addEventListener('input',()=>{clicksTouched=true;syncMg();renderEq()});
+$('lMg').addEventListener('input',()=>{const p=logPen();if(!p)return;clicksTouched=true;const v=+$('lMg').value||0;$('lClicks').value=v?Math.max(1,Math.round(v/(p.mg/p.cpd))):'';renderEq()});
 $('lMg').addEventListener('blur',syncMg);
 $('cMinus').addEventListener('click',()=>setClicks(Math.max(1,(+$('lClicks').value||1)-1)));
 $('cPlus').addEventListener('click',()=>setClicks((+$('lClicks').value||0)+1));
@@ -659,7 +659,7 @@ function resetForm(){
   editShot=null;tagFor=undefined;tagState=blankTags();
   $('lNote').value='';$('moreBox').open=false;setToday();
   $('lSave').textContent='Save injection';$('lCancel').hidden=true;$('logTitle').textContent='Log an injection';$('logForm').classList.remove('editing');
-  $('lClicks').value='';$('lPen').value='';seenActive=null;
+  $('lClicks').value='';$('lPen').value='';seenActive=null;clicksTouched=false;
 }
 function startEdit(s){
   editShot=s;
@@ -840,7 +840,16 @@ function flash(msg,undo){
 }
 $('toastU').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('toast').classList.remove('show')});
 
+// The desired dose follows the most recently logged injection (re-synced whenever that injection changes).
+function syncDose(){
+  const last=shots()[0];if(!last)return;
+  const p=pens().find(x=>x.id===last.pen);if(!p)return;
+  const key=last.id+'|'+last.pen+'|'+last.clicks,s=settings();
+  if(s.doseFrom===key)return;
+  store.put({...s,dose:Math.round(last.clicks*p.mg/p.cpd*100)/100,doseFrom:key});
+}
 function render(){
+  syncDose();
   $('quickAdd').innerHTML=quickBtns();
   renderHero();drawLevel();renderLog();renderPens();renderCalcOpts();calcOut();renderHist();renderStats();
   if(document.activeElement!==$('sInt'))$('sInt').value=settings().interval;
