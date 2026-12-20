@@ -47,6 +47,9 @@ svg{display:block;width:100%;height:auto}
 .stat.acc b{color:var(--acc)}
 .due{margin-top:18px;padding:14px 16px;border-radius:12px;background:rgba(255,255,255,.07);display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline}
 .due b{font:800 20px -apple-system,system-ui,sans-serif}
+.lowpen{margin-top:18px;padding:14px 16px;border-radius:12px;background:rgba(255,255,255,.07);border-left:5px solid var(--acc)}
+.lowpen b{display:block;font:800 18px -apple-system,system-ui,sans-serif;color:var(--deepink)}
+.lowpen span{font-size:14px;color:var(--deepmute)}
 .panel{background:var(--bg);color:var(--ink);border-radius:16px;padding:clamp(16px,2.5vw,24px)}
 label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
 input,select,textarea{font:16px -apple-system,system-ui,sans-serif;width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
@@ -277,6 +280,12 @@ details.more[open]{padding-bottom:14px}
    <label for="sInt">Days between injections</label>
    <input type="number" id="sInt" min="1" step="1" inputmode="numeric">
    <p class="note">Mounjaro is usually weekly (7). Used for "next due", injections left and run-out dates.</p>
+   <label id="sLowL">Remind me to get a new pen</label>
+   <div class="seg" id="sLow" role="group" aria-labelledby="sLowL"><button type="button" data-low="0">Off</button><button type="button" data-low="1">1 left</button><button type="button" data-low="2">2 left</button><button type="button" data-low="3">3 left</button></div>
+   <p class="note">When your pen has this many injections left (at your current dose) and you haven't added a spare pen, the Home screen shows a reminder.</p>
+   <label id="sNotL">Phone notification too</label>
+   <div class="seg" id="sNot" role="group" aria-labelledby="sNotL"><button type="button" data-not="off">Off</button><button type="button" data-not="on">On</button></div>
+   <p class="note" id="sNotN"></p>
    <h2 style="margin-top:28px">Backup</h2>
    <p class="note" style="margin-top:0">Your data lives only on this phone. Save a backup now and then, and use Restore to bring data over from the old tracker page or another device.</p>
    <div class="row"><button type="button" id="bSave">Save backup file</button><button type="button" id="bCopy">Copy backup</button></div>
@@ -363,6 +372,17 @@ function stats(p){
   const n=Math.floor(left/plan);
   const rest=left-n*plan;
   return {total,used,left,per,plan,planMg:plan*per,n,rest,mgLeft:left*per,count:ps.length,last:ps[0]};
+}
+// Low-pen reminder: lowAt = injections left that trigger it (0 = off; missing = 2, for data saved before this setting existed).
+const lowAt=()=>{const v=settings().lowAt;return v==null?2:+v||0};
+function lowInfo(){
+  const p=activePen(),at=lowAt();if(!p||!at)return null;
+  const st=stats(p);if(st.n>at)return null;
+  if(pens().some(x=>!x.done&&x.id!==p.id&&stats(x).left>0))return null; // a spare pen is already added
+  return {p,st};
+}
+function lowText({st},runOut){
+  return st.n===0?'This pen is used up.':`${st.n} injection${st.n===1?'':'s'} left in this pen${runOut?', the last one around '+fmtD(runOut):''}.`;
 }
 function activePen(){
   const ps=pens(),s=settings();
@@ -477,7 +497,8 @@ function renderHero(){
   }
   const st=stats(p);
   const runOut=st.n>0?addDays(due||today(),(st.n-1)*s.interval):null;
-  $('heroStats').innerHTML=`
+  const low=lowInfo();
+  $('heroStats').innerHTML=(low?`<div class="lowpen" role="status"><b>Time to get a new pen</b><span>${esc(lowText(low,runOut))}</span></div>`:'')+`
    <div class="stats">
     <div class="stat acc"><b>${mg(st.mgLeft)} mg</b><span>left in pen (${st.left} of ${st.total} clicks)</span></div>
     <div class="stat"><b>${st.n}</b><span>more injections of ${mg(st.planMg)} mg (${st.plan} clicks)</span></div>
@@ -842,6 +863,36 @@ $('sTheme').addEventListener('click',e=>{const b=e.target.closest('[data-th]');i
   try{t==='auto'?localStorage.removeItem('pen-dose-theme'):localStorage.setItem('pen-dose-theme',t)}catch(e){}
   renderTheme();drawLevel()});
 renderTheme();
+$('sLow').addEventListener('click',e=>{const b=e.target.closest('[data-low]');if(b)store.put({...settings(),lowAt:+b.dataset.low})});
+/* phone notification: on/off stored on this device only (it needs this device's permission) */
+const NOTK='pen-dose-notify',NOTSEEN='pen-dose-notified';
+const canNotify=()=>'Notification' in window;
+const notOn=()=>{try{return canNotify()&&Notification.permission==='granted'&&localStorage.getItem(NOTK)==='1'}catch(e){return false}};
+function renderNot(){
+  $('sNot').querySelectorAll('[data-not]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.not==='on')===notOn()));
+  const lim=' Shown when you log an injection or open the app: the app has no server, so it can\'t alert you while it\'s closed.';
+  $('sNotN').textContent=!canNotify()?'This browser can\'t show notifications. On iPhone, add the app to your Home Screen (Share → Add to Home Screen) and open it from there.'
+    :Notification.permission==='denied'?'Notifications are blocked for this app. You can allow them in your phone\'s settings.'+lim
+    :'A notification on your phone when the reminder above comes up.'+lim;
+}
+$('sNot').addEventListener('click',async e=>{const b=e.target.closest('[data-not]');if(!b)return;
+  if(b.dataset.not==='off'){try{localStorage.removeItem(NOTK)}catch(e){}renderNot();return}
+  if(!canNotify()){renderNot();flash('Notifications aren\'t available here');return}
+  let perm=Notification.permission;
+  if(perm==='default'){try{perm=await Notification.requestPermission()}catch(e){}}
+  if(perm==='granted'){try{localStorage.setItem(NOTK,'1');localStorage.removeItem(NOTSEEN)}catch(e){}flash('Notifications on');checkNotify()}
+  else flash('Notifications weren\'t allowed');
+  renderNot();
+});
+// Notify once per pen per "injections left" number (so at 2 left, then 1, then used up).
+function checkNotify(){
+  const low=lowInfo();if(!low||!notOn())return;
+  const key=low.p.id+':'+low.st.n;
+  try{if(localStorage.getItem(NOTSEEN)===key)return;localStorage.setItem(NOTSEEN,key)}catch(e){return}
+  const title='Time to get a new pen',opt={body:lowText(low,null),icon:'icon-192.png',tag:'pen-low'};
+  const sw=navigator.serviceWorker;
+  (sw?sw.getRegistration():Promise.resolve(null)).then(r=>r?r.showNotification(title,opt):new Notification(title,opt)).catch(()=>{});
+}
 $('sInt').addEventListener('change',()=>{const v=Math.max(1,Math.round(+$('sInt').value||7));$('sInt').value=v;store.put({...settings(),interval:v})});
 
 /* ---------- toast ---------- */
@@ -865,6 +916,8 @@ function render(){
   $('quickAdd').innerHTML=quickBtns();
   renderHero();drawLevel();renderLog();renderPens();renderCalcOpts();calcOut();renderHist();renderStats();
   if(document.activeElement!==$('sInt'))$('sInt').value=settings().interval;
+  $('sLow').querySelectorAll('[data-low]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.low===lowAt()));
+  renderNot();checkNotify();
 }
 
 setToday();
