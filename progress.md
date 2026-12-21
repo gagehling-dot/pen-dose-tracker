@@ -3,6 +3,8 @@
 Update this at the end of every session: move finished items to Done, keep Next short.
 
 ## Done (newest first)
+- 2026-12-21: Delete a pen (Pens → Edit → Delete this pen, with Undo); only for pens without logged
+  injections. Darker orange behind white text in dark mode (`--fill`). Offline cache pen-doses-v5.
 - 2026-12-21: Full check of the app, bugs fixed (offline cache now pen-doses-v4):
   - A pen added while the current one still has injections is a spare (it used to take over at once).
     When the current pen runs out, Home offers a "Use my ..." button for the spare.
@@ -26,9 +28,7 @@ Update this at the end of every session: move finished items to Done, keep Next 
 
 ## Next up
 - Test the pen reminder notification on the phone (iPhone: only works from the Home Screen app).
-- Idea: delete a pen added by mistake (today it can only be marked finished).
 - Idea: backup reminder when the last backup is old.
-- Idea: stronger text contrast on the orange card and buttons in dark mode.
 - Idea: weight field with its own chart (today weight only fits in the note).
 - Idea: "Add to calendar" button on the reminder, so the phone reminds you even with the app closed.
 

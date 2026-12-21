@@ -17,7 +17,7 @@
 --bg:light-dark(#ffffff,#0e1720);--ink:light-dark(#12202c,#e8eef3);--mute:light-dark(#5b6b78,#9aabb8);
 --deep:light-dark(#12304a,#0a1e2f);--deepink:#eef5fb;--deepmute:#a9c1d4;
 --acc:light-dark(#e2553a,#ff7a5c);--line:light-dark(#dfe5ea,#24333f);--card:light-dark(#f4f7f9,#152230);
---liq:#9fd8f0;--ok:light-dark(#1d7a55,#5fd3a0)}
+--fill:light-dark(#e2553a,#bd4228);--liq:#9fd8f0;--ok:light-dark(#1d7a55,#5fd3a0)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -55,7 +55,7 @@ label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
 input,select,textarea{font:16px -apple-system,system-ui,sans-serif;width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 button{font:600 15px -apple-system,system-ui,sans-serif;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.pri{background:var(--fill);border-color:var(--fill);color:#fff}
 button.ghost{background:transparent}
 button.link{background:none;border:0;padding:4px 8px;min-height:36px;color:var(--acc)}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
@@ -89,7 +89,7 @@ dialog form{padding:22px}
 .toast.show{display:flex}
 .toast button{min-height:36px;background:transparent;color:var(--bg);border-color:currentColor}
 input.big{text-align:center;font-weight:700;font-size:20px}
-.last{background:var(--acc);color:#fff;border-radius:16px;padding:16px 20px;margin-bottom:14px}
+.last{background:var(--fill);color:#fff;border-radius:16px;padding:16px 20px;margin-bottom:14px}
 .last .k{font-size:14px;opacity:.9}
 .last b{display:block;font:800 clamp(30px,4.4vw,46px)/1.05 -apple-system,system-ui,sans-serif;margin:2px 0 6px}
 .last .d{font-size:16px;font-weight:600}
@@ -100,7 +100,7 @@ input.big{text-align:center;font-weight:700;font-size:20px}
 .wantrow input{width:110px;flex:none;font-weight:700;font-size:20px;text-align:center}
 .wantrow span{color:var(--deepink)}
 .quick{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:18px}
-.quick .chips button{min-height:44px;font-size:15px;background:var(--acc);border-color:var(--acc);color:#fff}
+.quick .chips button{min-height:44px;font-size:15px;background:var(--fill);border-color:var(--fill);color:#fff}
 .hero .quick .chips button{min-height:44px}
 .tg{margin-top:12px}
 .tg .t{font-size:14px;font-weight:600;margin-bottom:6px}
@@ -111,7 +111,7 @@ input.big{text-align:center;font-weight:700;font-size:20px}
 .hist{background:var(--card)}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{min-height:40px;padding:6px 14px;font-size:14px;background:var(--bg)}
-.seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.seg button[aria-pressed=true]{background:var(--fill);border-color:var(--fill);color:#fff}
 .hsum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
 @media(max-width:600px){.hsum{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .hsum div{background:var(--card);border-radius:12px;padding:12px 14px}
@@ -159,7 +159,7 @@ details.more[open]{padding-bottom:14px}
 #lvSvg .tipbox{fill:var(--ink)}
 #lvSvg .tiptx{fill:var(--bg);font-weight:700}
 .last .lt{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
-.last .ago{text-align:center;flex:none;min-width:84px;padding:6px 10px;border-radius:12px;background:rgba(255,255,255,.16)}
+.last .ago{--tile:light-dark(rgba(255,255,255,.16),rgba(0,0,0,.18));text-align:center;flex:none;min-width:84px;padding:6px 10px;border-radius:12px;background:var(--tile)}
 .last .ago b{font-size:clamp(34px,5vw,46px);margin:0}
 .last .ago span{font-size:13px;font-weight:600;opacity:.95}
 .last .prog{height:8px;border-radius:5px;background:rgba(255,255,255,.25);overflow:hidden;margin:4px 0 8px}
@@ -332,6 +332,7 @@ details.more[open]{padding-bottom:14px}
    <button type="button" class="ghost" id="pDone">Mark finished</button>
    <button type="submit" class="pri" id="pSave">Save pen</button>
   </div>
+  <div id="pDelBox" style="margin-top:10px;text-align:center"><button type="button" class="link" id="pDel">Delete this pen</button><p class="note" id="pDelN" style="margin:0"></p></div>
  </form>
 </dialog>
 
@@ -796,11 +797,21 @@ function openPen(p){
   $('pName').value=p?.name??'';
   $('pDone').style.display=p?'':'none';
   $('pDone').textContent=p?.done?'Mark in use':'Mark finished';
+  // Injections need their pen to work out mg, so a pen that has some can't be deleted.
+  const n=p?stats(p).count:0;
+  $('pDelBox').hidden=!p;$('pDel').hidden=n>0;
+  $('pDelN').textContent=n?`This pen can't be deleted because it has ${n} logged injection${n===1?'':'s'}. Mark it finished instead, or first delete ${n===1?'that injection':'those injections'} in History.`:'';
   try{$('penDlg').showModal()}catch(e){$('penDlg').setAttribute('open','')}
 }
 const closeDlg=()=>{try{$('penDlg').close()}catch(e){$('penDlg').removeAttribute('open')}};
 $('pCancel').addEventListener('click',closeDlg);
 $('pDone').addEventListener('click',()=>{if(editing){store.put({...editing,done:!editing.done});closeDlg()}});
+$('pDel').addEventListener('click',()=>{
+  const p=editing;if(!p||stats(p).count)return;
+  const prev=settings().active;
+  closeDlg();store.del(p.id);store.put({...settings(),active:activePen()?.id??null});
+  flash(`Deleted ${penName(p)}`,()=>{store.put(p);store.put({...settings(),active:prev})});
+});
 $('penForm').addEventListener('submit',e=>{
   e.preventDefault();
   const o={...(editing||{kind:'pen',id:uid('pen'),created:Date.now(),done:false}),
