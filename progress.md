@@ -3,6 +3,16 @@
 Update this at the end of every session: move finished items to Done, keep Next short.
 
 ## Done (newest first)
+- 2026-12-21: Full check of the app, bugs fixed (offline cache now pen-doses-v4):
+  - A pen added while the current one still has injections is a spare (it used to take over at once).
+    When the current pen runs out, Home offers a "Use my ..." button for the spare.
+  - Pen reminder ignores old pens with only leftover clicks; run-out dates are never in the past.
+  - Reopening the app on another day refreshes the dates.
+  - Incomplete backups can't stop the app opening; failed saves show a warning; damaged data is kept
+    aside under `pen-dose-tracker-v1-damaged`.
+  - Changing the dose, or tapping "Log an injection", no longer affects an injection being edited.
+  - Undo after logging also restores the pen in use and the dose. Planned injections aren't shown as the last dose.
+  - Chart date labels: today is under "now"; no overlap with long histories.
 - 2026-12-20: "Get a new pen" reminder. Settings → Off / 1 / 2 / 3 injections left (default 2).
   Home shows a card when the pen gets that low and no spare pen is added. Optional phone notification
   (only when the app is opened or an injection is logged: no server, so nothing while it's closed).
@@ -16,6 +26,10 @@ Update this at the end of every session: move finished items to Done, keep Next 
 
 ## Next up
 - Test the pen reminder notification on the phone (iPhone: only works from the Home Screen app).
+- Idea: delete a pen added by mistake (today it can only be marked finished).
+- Idea: backup reminder when the last backup is old.
+- Idea: stronger text contrast on the orange card and buttons in dark mode.
+- Idea: weight field with its own chart (today weight only fits in the note).
 - Idea: "Add to calendar" button on the reminder, so the phone reminds you even with the app closed.
 
 ## Known issues / notes

@@ -375,14 +375,24 @@ function stats(p){
 }
 // Low-pen reminder: lowAt = injections left that trigger it (0 = off; missing = 2, for data saved before this setting existed).
 const lowAt=()=>{const v=settings().lowAt;return v==null?2:+v||0};
+// Another unfinished pen with at least one full injection in it (leftover clicks don't count).
+function sparePen(){const a=activePen();return pens().find(x=>!x.done&&x.id!==a?.id&&stats(x).n>0)||null}
+const usedUp=st=>st.rest?`Only ${st.rest} click${st.rest===1?'':'s'} left: not enough for a full dose.`:'This pen is used up.';
+function usePen(id){const p=pens().find(x=>x.id===id);if(!p)return;if(!p.opened)store.put({...p,opened:today()});store.put({...settings(),active:id})}
+// A newly added pen is a spare while the current pen still has injections in it; otherwise it goes in use.
+function addNewPen(o){
+  const cur=activePen(),spare=!!cur&&stats(cur).n>0;
+  store.put(o);store.put({...settings(),active:spare?cur.id:o.id});
+  return spare;
+}
 function lowInfo(){
   const p=activePen(),at=lowAt();if(!p||!at)return null;
   const st=stats(p);if(st.n>at)return null;
-  if(pens().some(x=>!x.done&&x.id!==p.id&&stats(x).left>0))return null; // a spare pen is already added
+  if(sparePen())return null;
   return {p,st};
 }
 function lowText({st},runOut){
-  return st.n===0?'This pen is used up.':`${st.n} injection${st.n===1?'':'s'} left in this pen${runOut?', the last one around '+fmtD(runOut):''}.`;
+  return st.n===0?usedUp(st):`${st.n} injection${st.n===1?'':'s'} left in this pen${runOut?', the last one around '+fmtD(runOut):''}.`;
 }
 function activePen(){
   const ps=pens(),s=settings();
@@ -391,9 +401,15 @@ function activePen(){
 
 /* ---------- storage ---------- */
 const LS='pen-dose-tracker-v1';
+let saveFailed=false;
+function save(){
+  try{localStorage.setItem(LS,JSON.stringify(items));saveFailed=false}
+  catch(e){saveFailed=true;flash('')}
+}
 function localStore(){
-  try{items=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){items=[]}
-  const save=()=>{try{localStorage.setItem(LS,JSON.stringify(items))}catch(e){}};
+  let raw=null;
+  try{raw=localStorage.getItem(LS);items=JSON.parse(raw||'[]');if(!Array.isArray(items))throw 0}
+  catch(e){items=[];if(raw)try{localStorage.setItem(LS+'-damaged',raw)}catch(e){}} // keep a copy rather than overwrite it
   return {put(o){items=items.filter(x=>x.id!==o.id).concat([o]);save();render()},del(id){items=items.filter(x=>x.id!==id);save();render()}};
 }
 const TABS=['home','log','history','pens','more'];
@@ -405,7 +421,9 @@ function show(t,push=true){
   if(push&&location.hash!=='#'+t)history.replaceState(null,'','#'+t);
   scrollTo(0,0);
 }
-document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)show(b.dataset.go)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;
+  if(b.dataset.go==='log'&&!b.closest('#tabs')&&editShot){resetForm();render()} // "Log an injection" always starts a new one
+  show(b.dataset.go)});
 addEventListener('hashchange',()=>show(location.hash.slice(1),false));
 show(location.hash.slice(1)||'home',false);
 function boot(){
@@ -423,17 +441,21 @@ $('bSave').addEventListener('click',()=>{
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
 });
 $('bCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(backupText());flash('Backup copied')}catch(e){$('bText').value=backupText();$('bText').select();flash('Select-all and copy the text in the box')}});
+// An incomplete entry would stop the app from opening, so only complete ones are restored.
+const okItem=x=>!!x&&!!x.id&&(x.kind==='settings'||(x.kind==='pen'&&+x.mg>0&&+x.cpd>0&&+x.doses>0)||(x.kind==='shot'&&/^\d{4}-\d\d-\d\d$/.test(x.date)&&+x.clicks>0));
 function restore(txt){
   let d;try{d=JSON.parse(txt)}catch(e){flash('That doesn\'t look like a backup');return}
-  const inc=(Array.isArray(d)?d:d.items||[]).filter(x=>x&&x.id&&['pen','shot','settings'].includes(x.kind));
+  const list=Array.isArray(d)?d:d?.items;
+  const inc=(Array.isArray(list)?list:[]).filter(okItem).map(x=>x.kind==='settings'&&!(+x.interval>0)?{...x,interval:7}:x);
+  const bad=(Array.isArray(list)?list.length:0)-inc.length;
   if(!inc.length){flash('No pens or injections found in that backup');return}
   const before=items.slice();
   const ids=new Set(inc.map(x=>x.id));
   items=items.filter(x=>!ids.has(x.id)).concat(inc);
-  try{localStorage.setItem(LS,JSON.stringify(items))}catch(e){}
+  save();
   seenActive=null;seenCalc=null;$('bText').value='';render();
   const np=inc.filter(x=>x.kind==='pen').length,ns=inc.filter(x=>x.kind==='shot').length;
-  flash(`Restored ${np} pens and ${ns} injections`,()=>{items=before;try{localStorage.setItem(LS,JSON.stringify(items))}catch(e){}render()});
+  flash(`Restored ${np} pen${np===1?'':'s'} and ${ns} injection${ns===1?'':'s'}${bad?` (${bad} unreadable skipped)`:''}`,()=>{items=before;save();render()});
 }
 $('bLoad').addEventListener('click',()=>restore($('bText').value));
 $('bFileBtn').addEventListener('click',()=>$('bFile').click());
@@ -471,8 +493,8 @@ function penSvg(p){
 function renderHero(){
   const p=activePen(),s=settings();
   $('penPic').innerHTML=penSvg(p);
-  const all=shots(),last=all[0];
-  const due=last?addDays(last.date,s.interval):null;
+  const all=shots(),last=all.find(x=>x.date<=today()),planned=all.filter(x=>x.date>today()).at(-1);
+  const due=planned?planned.date:last?addDays(last.date,s.interval):null;
   const dd=due!=null?daysTo(due):null;
   const dueTxt=due==null?'':
     dd<0?`${-dd} day${dd===-1?'':'s'} overdue`:dd===0?'due today':dd===1?'due tomorrow':`in ${dd} days`;
@@ -496,9 +518,10 @@ function renderHero(){
     return;
   }
   const st=stats(p);
-  const runOut=st.n>0?addDays(due||today(),(st.n-1)*s.interval):null;
+  const runOut=st.n>0?addDays(due&&due>today()?due:today(),(st.n-1)*s.interval):null;
   const low=lowInfo();
-  $('heroStats').innerHTML=(low?`<div class="lowpen" role="status"><b>Time to get a new pen</b><span>${esc(lowText(low,runOut))}</span></div>`:'')+`
+  const next=st.n===0?sparePen():null;
+  $('heroStats').innerHTML=(next?`<div class="lowpen" role="status"><b>Time to switch pens</b><span>${esc(usedUp(st))}</span><button type="button" class="pri" data-use="${esc(next.id)}" style="display:block;margin-top:10px">Use my ${esc(penName(next))}</button></div>`:'')+(low?`<div class="lowpen" role="status"><b>Time to get a new pen</b><span>${esc(lowText(low,runOut))}</span></div>`:'')+`
    <div class="stats">
     <div class="stat acc"><b>${mg(st.mgLeft)} mg</b><span>left in pen (${st.left} of ${st.total} clicks)</span></div>
     <div class="stat"><b>${st.n}</b><span>more injections of ${mg(st.planMg)} mg (${st.plan} clicks)</span></div>
@@ -510,9 +533,9 @@ $('hDose').addEventListener('change',()=>{
   const v=Math.max(0,+$('hDose').value||0);
   store.put({...settings(),dose:v||null});
   const p=pens().find(x=>x.id===$('lPen').value);
-  if(p&&v){$('lClicks').value=stats(p).plan;syncMg();renderEq()}
+  if(p&&v&&!editShot){$('lClicks').value=stats(p).plan;syncMg();renderEq()}
 });
-$('heroStats').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b)quickAdd(+b.dataset.q)});
+$('heroStats').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b)quickAdd(+b.dataset.q);const u=e.target.closest('[data-use]');if(u)usePen(u.dataset.use)});
 
 /* ---------- estimated level (one-compartment, first-order absorption) ---------- */
 // Published tirzepatide figures: half-life ~5 days (120 h); peak 8–72 h after injection (we use 24 h).
@@ -551,7 +574,7 @@ function drawLevel(){
   let grid='';for(let v=step;v<maxV;v+=step)grid+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" stroke-opacity=".12"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${mg(v)}</text>`;
   grid+=`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="currentColor" stroke-opacity=".3"/><text x="${L-6}" y="${y(0)+4}" text-anchor="end">0 mg</text>`;
   let xl='';const wk=7*D,first=new Date(t0);first.setHours(0,0,0,0);
-  for(let t=first.getTime()+D;t<t1;t+=D){const d=new Date(t);const span=(t1-t0)/D;const need=span/Math.max(2,Math.floor((W-L-R)/62));const every=[1,2,3,7,14,30,60,90].find(n=>n>=need)||90;if(Math.round((t-now)/D)%every!==0)continue;xl+=`<text x="${x(t)}" y="${Ht-6}" text-anchor="middle">${d.toLocaleDateString(undefined,{day:'numeric',month:'short'})}</text>`}
+  for(let t=first.getTime()+D;t<t1;t+=D){const d=new Date(t);const span=(t1-t0)/D;const need=span/Math.max(2,Math.floor((W-L-R)/62));const every=[1,2,3,7,14,30,60,90,180,365].find(n=>n>=need)||730;if(Math.round((t-parseD(today()))/D)%every!==0)continue;xl+=`<text x="${x(t)}" y="${Ht-6}" text-anchor="middle">${d.toLocaleDateString(undefined,{day:'numeric',month:'short'})}</text>`}
   const marks=past.filter(d=>d.t>=t0).map(d=>`<circle cx="${x(d.t)}" cy="${y(0)}" r="4" fill="var(--acc)"/>`).join('')+plan.map(d=>`<circle cx="${x(d.t)}" cy="${y(0)}" r="4" fill="none" stroke="var(--acc)" stroke-width="2"/>`).join('');
   svg.setAttribute('viewBox',`0 0 ${W} ${Ht}`);
   svg.style.color='var(--ink)';
@@ -680,7 +703,7 @@ function dateHint(){const d=$('lDate').value;if(!d){$('lDateH').textContent='';r
 function setToday(){$('lDate').value=today();dateTouched=false;dateHint();if(typeof loadPrev==='function'&&store)loadPrev()}
 $('lToday').addEventListener('click',setToday);
 $('lDate').addEventListener('change',()=>{dateTouched=true;dateHint();loadPrev()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dateTouched)setToday()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(!dateTouched)setToday();render()});
 function resetForm(){
   editShot=null;tagFor=undefined;tagState=blankTags();
   $('lNote').value='';$('moreBox').open=false;setToday();
@@ -712,12 +735,13 @@ $('logForm').addEventListener('submit',e=>{
     if(prev){const old={...tagsOf(prev),note:prev.note||''};if(JSON.stringify(old)!==JSON.stringify(info))prevNew={...prev,...info};else prev=null}
   }
   const pp=pens().find(p=>p.id===pen);
+  const setBefore={...settings()};
   resetForm();
   if(prevNew)store.put(prevNew);
   store.put(o);
-  if(!was){const s=settings();if(s.active!==pen)store.put({...s,active:pen})}
+  if(!was){const s=settings();if(s.active!==pen)store.put({...s,active:pen});if(!pp.opened)store.put({...pp,opened:date})}
   show(was?'history':'home');
-  flash(was?'Injection updated':`Logged ${clicks} clicks (${mg(clicks*pp.mg/pp.cpd)} mg)${prevNew?' and notes for '+fmtD(prev.date):''}`,()=>{if(was)store.put(was);else{store.del(o.id);if(prev)store.put(prev)}});
+  flash(was?'Injection updated':`Logged ${clicks} clicks (${mg(clicks*pp.mg/pp.cpd)} mg)${prevNew?' and notes for '+fmtD(prev.date):''}`,()=>{if(was)store.put(was);else{store.del(o.id);if(prev)store.put(prev);store.put({...settings(),active:setBefore.active,dose:setBefore.dose,doseFrom:setBefore.doseFrom});if(pp&&!pp.opened)store.put(pp)}});
 });
 
 /* ---------- pens ---------- */
@@ -748,15 +772,16 @@ $('pens').addEventListener('click',e=>{
   const p=pens().find(x=>x.id===b.dataset.id);
   if(b.dataset.act==='add')openPen(null);
   if(b.dataset.act==='edit')openPen(p);
-  if(b.dataset.act==='use')store.put({...settings(),active:p.id});
+  if(b.dataset.act==='use')usePen(p.id);
 });
 $('addPen').addEventListener('click',()=>openPen(null));
 function quickBtns(){return STR.map(m=>`<button type="button" data-q="${m}">+ ${m} mg pen</button>`).join('')}
 function quickAdd(m){
   const o={kind:'pen',id:uid('pen'),created:Date.now(),done:false,mg:m,doses:4,cpd:60,extra:0,plan:null,opened:today(),name:''};
-  const prev=settings().active;
-  store.put(o);store.put({...settings(),active:o.id});
-  flash(`Added a ${m} mg pen (${4*60} clicks) and set it in use`,()=>{store.del(o.id);store.put({...settings(),active:prev})});
+  const prev=settings().active,cur=activePen();
+  if(cur&&stats(cur).n>0)o.opened=null;
+  const spare=addNewPen(o);
+  flash(`Added a ${m} mg pen (${4*60} clicks) ${spare?'as a spare':'and set it in use'}`,()=>{store.del(o.id);store.put({...settings(),active:prev})});
 }
 $('quickAdd').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b)quickAdd(+b.dataset.q)});
 function openPen(p){
@@ -767,7 +792,7 @@ function openPen(p){
   $('pCpd').value=p?.cpd??60;
   $('pExtra').value=p?.extra??0;
   $('pPlan').value=p?.plan??'';
-  $('pOpen').value=p?.opened??today();
+  $('pOpen').value=p?p.opened||'':today();
   $('pName').value=p?.name??'';
   $('pDone').style.display=p?'':'none';
   $('pDone').textContent=p?.done?'Mark in use':'Mark finished';
@@ -780,9 +805,9 @@ $('penForm').addEventListener('submit',e=>{
   e.preventDefault();
   const o={...(editing||{kind:'pen',id:uid('pen'),created:Date.now(),done:false}),
     mg:+$('pMg').value,doses:Math.max(1,Math.round(+$('pDoses').value||4)),cpd:Math.max(1,Math.round(+$('pCpd').value||60)),
-    extra:Math.max(0,Math.round(+$('pExtra').value||0)),plan:+$('pPlan').value||null,opened:$('pOpen').value||today(),name:$('pName').value.trim()};
-  store.put(o);
-  if(!editing)store.put({...settings(),active:o.id});
+    extra:Math.max(0,Math.round(+$('pExtra').value||0)),plan:+$('pPlan').value||null,opened:$('pOpen').value||(editing?null:today()),name:$('pName').value.trim()};
+  if(editing)store.put(o);
+  else flash(addNewPen(o)?'Pen added as a spare':'Pen added and set in use');
   closeDlg();
 });
 
@@ -898,6 +923,7 @@ $('sInt').addEventListener('change',()=>{const v=Math.max(1,Math.round(+$('sInt'
 /* ---------- toast ---------- */
 let tt=null;
 function flash(msg,undo){
+  if(saveFailed){msg='Not saved: this phone\'s storage is full or blocked. Copy a backup (More tab) before closing the app.';undo=null}
   undoFn=undo||null;$('toastT').textContent=msg;$('toastU').style.display=undo?'':'none';
   $('toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('show'),6000);
 }
