@@ -721,9 +721,11 @@ function renderEq(){
   const st=stats(p),c=+$('lClicks').value||0;
   const chip=(t,v)=>`<button type="button" data-c="${v}">${t}</button>`;
   $('chips').innerHTML=[chip(`My dose · ${st.plan}`,st.plan),chip(`Half · ${Math.round(p.cpd/2)}`,Math.round(p.cpd/2)),chip(`Full · ${p.cpd}`,p.cpd)].join('');
-  const over=c>st.left,dial=Math.max(0,Math.min(c,st.left));
+  // While editing, the injection's own saved clicks count as still in the pen.
+  const own=editShot&&editShot.pen===p.id?+editShot.clicks||0:0,avail=Math.max(0,st.total-st.used+own);
+  const over=c>avail,dial=Math.max(0,Math.min(c,st.left));
   if(!editShot)$('logPic').innerHTML=penSvg(p,{id:'log',left:st.left,dial,next:dial})+'<div class="pencap"><i class="nextkey"></i>This injection</div>';
-  $('equals').innerHTML=`${c} clicks = <b>${mg(c*st.per)} mg</b><br><span class="small mute">${st.per.toFixed(3)} mg per click · after this: ${Math.max(0,st.left-c)} clicks (${mg(Math.max(0,st.left-c)*st.per)} mg) left</span>${over?`<br><span class="warn small">That's more than the ${st.left} clicks left in this pen.</span>`:''}`;
+  $('equals').innerHTML=`${c} clicks = <b>${mg(c*st.per)} mg</b><br><span class="small mute">${st.per.toFixed(3)} mg per click · after this: ${Math.max(0,avail-c)} clicks (${mg(Math.max(0,avail-c)*st.per)} mg) left</span>${over?`<br><span class="warn small">That's more than the ${avail} clicks left in this pen.</span>`:''}`;
 }
 const logPen=()=>pens().find(x=>x.id===$('lPen').value);
 function syncMg(){const p=logPen();if(p&&document.activeElement!==$('lMg'))$('lMg').value=$('lClicks').value?mg((+$('lClicks').value)*p.mg/p.cpd):''}

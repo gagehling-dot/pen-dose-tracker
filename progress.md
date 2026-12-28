@@ -3,6 +3,8 @@
 Update this at the end of every session: move finished items to Done, keep Next short.
 
 ## Done (newest first)
+- 2026-12-28: Editing an injection no longer counts it twice in the "after this: … left" line and the
+  "more than … left" warning. Offline cache pen-doses-v7.
 - 2026-12-28: New pen picture that works like the real KwikPen (checked against the official manual):
   medicine at the needle end, plunger moves towards the needle, next injection in darker blue.
   Log tab shows the same pen with the dial turned out by the clicks entered; after saving, Home plays
@@ -37,7 +39,6 @@ Update this at the end of every session: move finished items to Done, keep Next 
 - Idea: "Add to calendar" button on the reminder, so the phone reminds you even with the app closed.
 
 ## Known issues / notes
-- Editing an old injection: the "after this: … left" line and the "more than … left" warning count that
-  injection twice. The saved data is right. (That's why the pen picture is hidden while editing.)
+- The pen picture on the Log tab is hidden while editing an injection, on purpose.
 - The parent folder `mounjaro-tracker/` also has an older `index.html` that isn't part of this repo.
   The real app is this `app/` folder. The old copy can be deleted once you've checked you don't need it.
