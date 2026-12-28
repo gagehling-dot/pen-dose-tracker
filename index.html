@@ -138,7 +138,14 @@ main section[data-tab]{min-height:calc(100dvh - 64px - env(safe-area-inset-botto
 body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
 .narrow{max-width:640px}
 .logtab{background:var(--card)}
-.logtab .panel{box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.logtab .panel{box-shadow:0 1px 3px rgba(0,0,0,.08);padding-top:12px;padding-bottom:8px}
+/* Log page kept compact so Save fits without scrolling; on small phones Save sticks above the menu. */
+section.logtab[data-tab]{padding-top:calc(env(safe-area-inset-top) + 10px)}
+.logtab h2{margin-bottom:0}
+.logtab label{margin-top:8px}
+.logtab .penbox,.logtab .equals{margin-top:8px;padding-block:8px}
+.logtab details.more{margin-top:10px}
+.saverow{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));z-index:1;margin-top:2px;padding-block:8px;background:var(--bg)}
 button.wide{width:100%;min-height:52px;font-size:17px;margin-bottom:14px}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:8;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .tabs button{border:0;border-radius:0;background:none;min-height:64px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:var(--mute)}
@@ -226,7 +233,7 @@ details.more[open]{padding-bottom:14px}
      <label for="lNote">Note</label>
      <input id="lNote" placeholder="Optional — weight, anything else…">
     </details>
-    <div class="row" style="margin-top:16px"><button type="button" class="ghost" id="lCancel" hidden>Cancel edit</button><button class="pri" type="submit" id="lSave">Save injection</button></div>
+    <div class="row saverow"><button type="button" class="ghost" id="lCancel" hidden>Cancel edit</button><button class="pri" type="submit" id="lSave">Save injection</button></div>
    </form>
  </div>
 </section>
@@ -479,7 +486,7 @@ function penSvg(p,{id='home',left=0,dial=0,next=0}={}){
   for(let x=px+20;x<188;x+=5)thread+=`M${x} 55l3 10`;
   for(let x=kx-6;x>302;x-=8)rings+=`M${x} 40l-3 40`;
   for(const y of [0,14,20,26,40])marks+=`M268 ${wy-y}h${y%40?11:6}`;
-  return `<svg viewBox="0 0 366 112" role="img" aria-label="${p?`Pen with ${Math.round(left)} clicks left${dial?`, dial turned ${Math.round(dial)} clicks`:''}`:'No pen yet'}">
+  return `<svg viewBox="0 26 366 84" role="img" aria-label="${p?`Pen with ${Math.round(left)} clicks left${dial?`, dial turned ${Math.round(dial)} clicks`:''}`:'No pen yet'}">
    <defs><clipPath id="pg-${id}"><path d="${glass}"/></clipPath><clipPath id="pw-${id}"><rect x="266" y="48" width="26" height="24" rx="4"/></clipPath></defs>
    <ellipse cx="185" cy="104" rx="165" ry="5" fill="#000" opacity=".25"/>
    <path d="M6 60h22" stroke="#dbe6ee" stroke-width="2" stroke-linecap="round"/>
@@ -722,7 +729,7 @@ function renderEq(){
   const own=editShot&&editShot.pen===p.id?+editShot.clicks||0:0,avail=Math.max(0,st.total-st.used+own);
   const over=c>avail,dial=Math.max(0,Math.min(c,st.left));
   if(!editShot)$('logPic').innerHTML=`<div class="penhead">${st.left} clicks · ${mg(st.mgLeft)} mg left</div>`+penSvg(p,{id:'log',left:st.left,dial,next:dial});
-  $('equals').innerHTML=`${c} clicks = <b>${mg(c*st.per)} mg</b><br><span class="small mute">${st.per.toFixed(3)} mg per click · after this: ${Math.max(0,avail-c)} clicks (${mg(Math.max(0,avail-c)*st.per)} mg) left</span>${over?`<br><span class="warn small">That's more than the ${avail} clicks left in this pen.</span>`:''}`;
+  $('equals').innerHTML=`${c} clicks = <b>${mg(c*st.per)} mg</b> <span class="small mute">(${st.per.toFixed(3)} mg per click)</span><br><span class="small mute">After this: ${Math.max(0,avail-c)} clicks (${mg(Math.max(0,avail-c)*st.per)} mg) left</span>${over?`<br><span class="warn small">That's more than the ${avail} clicks left in this pen.</span>`:''}`;
 }
 const logPen=()=>pens().find(x=>x.id===$('lPen').value);
 function syncMg(){const p=logPen();if(p&&document.activeElement!==$('lMg'))$('lMg').value=$('lClicks').value?mg((+$('lClicks').value)*p.mg/p.cpd):''}

@@ -3,6 +3,8 @@
 Update this at the end of every session: move finished items to Done, keep Next short.
 
 ## Done (newest first)
+- 2026-12-28: Log tab more compact so Save fits without scrolling; Save sticks above the menu on small
+  phones or when the notes are open. Offline cache pen-doses-v10.
 - 2026-12-28: Log tab shows what is left in the pen (clicks and mg) above the pen picture. Offline cache pen-doses-v9.
 - 2026-12-28: Removed the text under the pen picture (Home and Log) to save space. Offline cache pen-doses-v8.
 - 2026-12-28: Editing an injection no longer counts it twice in the "after this: … left" line and the
