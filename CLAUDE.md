@@ -7,7 +7,7 @@ days after each injection went. Single user, no programming experience: explain 
 - One file: `index.html` (HTML, CSS and JavaScript together). No framework, no build step.
 - Data stays in the phone's browser (`localStorage`); there is a backup export/restore in the app.
   No server, no network calls with the user's data.
-- `sw.js`: offline support, network first. **Bump `CACHE` (now `pen-doses-v7` → v8 …) when files change**
+- `sw.js`: offline support, network first. **Bump `CACHE` (now `pen-doses-v8` → v9 …) when files change**
   so the installed app picks up the new version.
 - `manifest.webmanifest` + icons: home-screen app.
 - Repo: github.com/gagehling-dot/pen-dose-tracker (branch `main`). GitHub Pages is on: pushing to `main`

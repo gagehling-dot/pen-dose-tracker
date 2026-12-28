@@ -3,6 +3,7 @@
 Update this at the end of every session: move finished items to Done, keep Next short.
 
 ## Done (newest first)
+- 2026-12-28: Removed the text under the pen picture (Home and Log) to save space. Offline cache pen-doses-v8.
 - 2026-12-28: Editing an injection no longer counts it twice in the "after this: … left" line and the
   "more than … left" warning. Offline cache pen-doses-v7.
 - 2026-12-28: New pen picture that works like the real KwikPen (checked against the official manual):
