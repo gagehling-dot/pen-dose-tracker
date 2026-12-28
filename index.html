@@ -41,6 +41,10 @@ textarea{min-height:110px;font-size:14px}
 .grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
 @media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
 svg{display:block;width:100%;height:auto}
+.penhead{text-align:center;font-weight:800;font-size:18px}
+.pencap{text-align:center;font-size:13px;color:var(--deepmute)}
+.nextkey{display:inline-block;width:10px;height:10px;border-radius:3px;background:#4ba3d3;margin-right:6px}
+.penbox{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--deep)}
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}
 .stat b{display:block;font:800 clamp(26px,3.6vw,38px)/1.05 -apple-system,system-ui,sans-serif}
 .stat span{font-size:13px;color:var(--deepmute)}
@@ -215,6 +219,7 @@ details.more[open]{padding-bottom:14px}
      <div><label for="lMg">or dose (mg)</label><input type="number" id="lMg" class="big" inputmode="decimal" min="0" step="any"></div>
     </div>
     <div class="chips" id="chips"></div>
+    <div class="penbox" id="logPic" hidden></div>
     <div class="equals" id="equals"></div>
     <details id="moreBox" class="more">
      <summary><span id="moreSum">How did your last injection go?</span><span class="small mute" id="moreSub"></span></summary>
@@ -463,37 +468,66 @@ $('bFileBtn').addEventListener('click',()=>$('bFile').click());
 $('bFile').addEventListener('change',async()=>{const f=$('bFile').files[0];if(f)restore(await f.text());$('bFile').value=''});
 
 /* ---------- pen picture ---------- */
-function penSvg(p){
-  const st=p?stats(p):null;
-  const f=st?st.left/st.total:0;
-  const W=600,H=170,x0=150,len=300,wx=x0+20;
-  const liqW=Math.max(0,(len-40)*f);
-  const ticks=p?Array.from({length:p.doses+1},(_,i)=>{const x=wx+(len-40)*(i*p.cpd)/st.total;return `<line x1="${x}" y1="58" x2="${x}" y2="${i%1?66:70}" stroke="#12304a" stroke-opacity=".5"/>`}).join(''):'';
-  const label=p?`${st.left} clicks · ${mg(st.mgLeft)} mg left`:'No pen yet';
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
-   <ellipse cx="300" cy="140" rx="250" ry="8" fill="#000" opacity=".25"/>
-   <rect x="40" y="48" width="${x0-40}" height="64" rx="14" fill="#c9d6e0"/>
-   <rect x="40" y="48" width="${x0-40}" height="18" rx="9" fill="#fff" opacity=".35"/>
-   <rect x="${x0}" y="40" width="${len}" height="80" rx="18" fill="#e9eff4"/>
-   <rect x="${x0}" y="96" width="${len}" height="24" rx="12" fill="#c2cfda"/>
-   <rect x="${wx}" y="56" width="${len-40}" height="40" rx="8" fill="#0d2232"/>
-   <rect x="${wx+(len-40)-liqW}" y="56" width="${liqW}" height="40" rx="8" fill="var(--liq)"/>
-   <rect x="${wx+(len-40)-liqW}" y="58" width="${liqW}" height="8" rx="4" fill="#fff" opacity=".45"/>
-   ${ticks}
-   <rect x="${x0+len}" y="34" width="70" height="92" rx="16" fill="var(--acc)"/>
-   <rect x="${x0+len}" y="34" width="70" height="22" rx="11" fill="#fff" opacity=".25"/>
-   ${Array.from({length:7},(_,i)=>`<line x1="${x0+len+12+i*8}" y1="60" x2="${x0+len+12+i*8}" y2="112" stroke="#000" stroke-opacity=".18" stroke-width="3"/>`).join('')}
-   <rect x="${x0+len+70}" y="66" width="44" height="28" rx="8" fill="#e9eff4"/>
-   <text x="${x0+len/2}" y="30" text-anchor="middle" fill="var(--deepink)" font-family="-apple-system,system-ui,sans-serif" font-weight="800" font-size="20">${esc(label)}</text>
-   <text x="${x0+len+35}" y="150" text-anchor="middle" fill="var(--deepmute)" font-size="13">dial</text>
-   <text x="95" y="150" text-anchor="middle" fill="var(--deepmute)" font-size="13">needle end</text>
-   ${p?`<text x="${wx+(len-40)/2}" y="150" text-anchor="middle" fill="var(--deepmute)" font-size="13">${esc(penName(p))} · ${Math.round(f*100)}% full</text>`:''}
+// Works like the real pen: medicine at the needle end, the plunger moves towards the needle, the dial turns out.
+// id keeps the clip shapes of the Home and Log pictures apart. left = clicks in the pen, dial = clicks turned
+// out, next = clicks to highlight (darker blue, next to the plunger).
+function penSvg(p,{id='home',left=0,dial=0,next=0}={}){
+  const st=p?stats(p):null,total=st?.total||1,cpd=p?.cpd||60;
+  const E=68,F=160,s=(F-E)/total; // plunger position when empty / full
+  const px=E+s*Math.min(total,Math.max(0,left)),nw=Math.min(px-E,s*next);
+  const turn=Math.min(1,dial/cpd),ext=38*turn,kx=304+ext,wy=60+40*turn;
+  const glass='M44 46h8q4 0 8-6l4-5h126v50H64l-4-5q-4-6-8-6h-8z';
+  let thread='',rings='',marks='';
+  for(let x=px+20;x<188;x+=5)thread+=`M${x} 55l3 10`;
+  for(let x=kx-6;x>302;x-=8)rings+=`M${x} 40l-3 40`;
+  for(const y of [0,14,20,26,40])marks+=`M268 ${wy-y}h${y%40?11:6}`;
+  return `<svg viewBox="0 0 366 112" role="img" aria-label="${p?`Pen with ${Math.round(left)} clicks left${dial?`, dial turned ${Math.round(dial)} clicks`:''}`:'No pen yet'}">
+   <defs><clipPath id="pg-${id}"><path d="${glass}"/></clipPath><clipPath id="pw-${id}"><rect x="266" y="48" width="26" height="24" rx="4"/></clipPath></defs>
+   <ellipse cx="185" cy="104" rx="165" ry="5" fill="#000" opacity=".25"/>
+   <path d="M6 60h22" stroke="#dbe6ee" stroke-width="2" stroke-linecap="round"/>
+   <rect x="26" y="49" width="20" height="22" rx="4" fill="#c9d6e0"/><rect x="26" y="49" width="20" height="7" rx="3.5" fill="#fff" opacity=".4"/>
+   <g clip-path="url(#pg-${id})">
+    <rect x="40" y="30" width="152" height="60" fill="#23465f"/>
+    ${p?`<rect x="40" y="30" width="${px-40}" height="60" fill="var(--liq)"/>`:''}
+    ${nw>0?`<rect x="${px-nw}" y="30" width="${nw}" height="60" fill="#4ba3d3"/>`:''}
+    <rect x="${px+14}" y="55" width="180" height="10" fill="#a9bac7"/><path d="${thread}" stroke="#5f7587" stroke-width="1.5"/>
+    <rect x="${px}" y="34" width="15" height="52" rx="3" fill="#4a5f70"/><path d="M${px+5} 35v50M${px+10} 35v50" stroke="#8ea2b2" stroke-width="1.5"/>
+    <rect x="62" y="38" width="128" height="7" rx="3.5" fill="#fff" opacity=".35"/>
+   </g>
+   <path d="${glass}" fill="none" stroke="#c9d6e0" stroke-width="2"/>
+   ${ext>0?`<rect x="298" y="40" width="${ext+8}" height="40" fill="#e9eff4"/><path d="${rings}" stroke="#8ea2b2" stroke-width="1.5"/>`:''}
+   <rect x="186" y="30" width="116" height="60" rx="8" fill="#e9eff4"/><path d="M186 74h116v8a8 8 0 0 1-8 8H194a8 8 0 0 1-8-8z" fill="#c2cfda"/>
+   ${p?`<text x="226" y="65" text-anchor="middle" font-family="-apple-system,system-ui,sans-serif" font-size="14" font-weight="800" fill="#12304a">${esc(p.mg)} mg</text>`:''}
+   <rect x="266" y="48" width="26" height="24" rx="4" fill="#fff"/>
+   <g clip-path="url(#pw-${id})" font-family="-apple-system,system-ui,sans-serif" font-size="15" font-weight="800" fill="#12202c" text-anchor="middle"><text x="283" y="${wy+5.5}">0</text><text x="283" y="${wy-34.5}">1</text><path d="${marks}" stroke="#12202c" stroke-width="1.5"/></g>
+   <rect x="266" y="48" width="26" height="24" rx="4" fill="none" stroke="#5f7587" stroke-width="1.5"/>
+   <rect x="${kx}" y="33" width="20" height="54" rx="5" fill="var(--acc)"/><rect x="${kx}" y="33" width="20" height="13" rx="5" fill="#fff" opacity=".25"/>
+   <path d="M${kx+3} 52h14m-14 7h14m-14 7h14m-14 7h14m-14 7h14" stroke="#000" stroke-opacity=".2" stroke-width="2"/>
   </svg>`;
+}
+let penRaf=0;
+function drawHomePen(p,move){ // move = {left,dial} while an injection plays
+  if(!p){$('penPic').innerHTML=`<div class="penhead">No pen yet</div>${penSvg(null)}`;return}
+  const st=stats(p),left=move?move.left:st.left,enough=st.n>0;
+  $('penPic').innerHTML=`<div class="penhead">${st.left} clicks · ${mg(st.mgLeft)} mg left</div>
+   ${penSvg(p,{left,dial:move?move.dial:0,next:move?move.dial:enough?st.plan:0})}
+   <div class="pencap">${esc(penName(p))} · ${Math.round(st.left/st.total*100)}% full<br>${enough?`<i class="nextkey"></i>Next injection: ${st.plan} clicks, ${mg(st.planMg)} mg`:'Not enough left for a full dose'}</div>`;
+}
+// After logging: the dial goes back in and the plunger moves forward by that many clicks.
+function playInjection(p,clicks){
+  if(!p||activePen()?.id!==p.id||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const end=stats(p).left,t0=performance.now();
+  cancelAnimationFrame(penRaf);
+  const step=t=>{
+    const k=Math.min(1,Math.max(0,(t-t0-500)/1600)),d=clicks*(1-k);
+    if(k<1){drawHomePen(p,{left:end+d,dial:d});penRaf=requestAnimationFrame(step)}else drawHomePen(p);
+  };
+  step(t0);
 }
 
 function renderHero(){
   const p=activePen(),s=settings();
-  $('penPic').innerHTML=penSvg(p);
+  cancelAnimationFrame(penRaf);drawHomePen(p);
   const all=shots(),last=all.find(x=>x.date<=today()),planned=all.filter(x=>x.date>today()).at(-1);
   const due=planned?planned.date:last?addDays(last.date,s.interval):null;
   const dd=due!=null?daysTo(due):null;
@@ -682,11 +716,13 @@ $('tags').addEventListener('click',e=>{
 });
 function renderEq(){
   const p=pens().find(x=>x.id===$('lPen').value);
+  $('logPic').hidden=!p||!!editShot;
   if(!p){$('equals').innerHTML='';$('chips').innerHTML='';return}
   const st=stats(p),c=+$('lClicks').value||0;
   const chip=(t,v)=>`<button type="button" data-c="${v}">${t}</button>`;
   $('chips').innerHTML=[chip(`My dose · ${st.plan}`,st.plan),chip(`Half · ${Math.round(p.cpd/2)}`,Math.round(p.cpd/2)),chip(`Full · ${p.cpd}`,p.cpd)].join('');
-  const over=c>st.left;
+  const over=c>st.left,dial=Math.max(0,Math.min(c,st.left));
+  if(!editShot)$('logPic').innerHTML=penSvg(p,{id:'log',left:st.left,dial,next:dial})+'<div class="pencap"><i class="nextkey"></i>This injection</div>';
   $('equals').innerHTML=`${c} clicks = <b>${mg(c*st.per)} mg</b><br><span class="small mute">${st.per.toFixed(3)} mg per click · after this: ${Math.max(0,st.left-c)} clicks (${mg(Math.max(0,st.left-c)*st.per)} mg) left</span>${over?`<br><span class="warn small">That's more than the ${st.left} clicks left in this pen.</span>`:''}`;
 }
 const logPen=()=>pens().find(x=>x.id===$('lPen').value);
@@ -742,6 +778,7 @@ $('logForm').addEventListener('submit',e=>{
   store.put(o);
   if(!was){const s=settings();if(s.active!==pen)store.put({...s,active:pen});if(!pp.opened)store.put({...pp,opened:date})}
   show(was?'history':'home');
+  if(!was)playInjection(pp,clicks);
   flash(was?'Injection updated':`Logged ${clicks} clicks (${mg(clicks*pp.mg/pp.cpd)} mg)${prevNew?' and notes for '+fmtD(prev.date):''}`,()=>{if(was)store.put(was);else{store.del(o.id);if(prev)store.put(prev);store.put({...settings(),active:setBefore.active,dose:setBefore.dose,doseFrom:setBefore.doseFrom});if(pp&&!pp.opened)store.put(pp)}});
 });
 

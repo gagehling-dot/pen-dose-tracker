@@ -3,6 +3,10 @@
 Update this at the end of every session: move finished items to Done, keep Next short.
 
 ## Done (newest first)
+- 2026-12-28: New pen picture that works like the real KwikPen (checked against the official manual):
+  medicine at the needle end, plunger moves towards the needle, next injection in darker blue.
+  Log tab shows the same pen with the dial turned out by the clicks entered; after saving, Home plays
+  the injection (skipped if the phone has "reduce motion" on). Offline cache pen-doses-v6.
 - 2026-12-21: Delete a pen (Pens → Edit → Delete this pen, with Undo); only for pens without logged
   injections. Darker orange behind white text in dark mode (`--fill`). Offline cache pen-doses-v5.
 - 2026-12-21: Full check of the app, bugs fixed (offline cache now pen-doses-v4):
@@ -33,5 +37,7 @@ Update this at the end of every session: move finished items to Done, keep Next 
 - Idea: "Add to calendar" button on the reminder, so the phone reminds you even with the app closed.
 
 ## Known issues / notes
+- Editing an old injection: the "after this: … left" line and the "more than … left" warning count that
+  injection twice. The saved data is right. (That's why the pen picture is hidden while editing.)
 - The parent folder `mounjaro-tracker/` also has an older `index.html` that isn't part of this repo.
   The real app is this `app/` folder. The old copy can be deleted once you've checked you don't need it.
